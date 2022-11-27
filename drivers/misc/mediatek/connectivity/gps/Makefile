@@ -66,7 +66,11 @@ ccflags-y += -I$(srctree)/drivers/devfreq
 ###############################################################################
 
 MODULE_NAME := gps_drv
+ifeq ($(CONFIG_MTK_EXTRA_CONN_DRV_BUILD_IN),y)
+obj-y += $(MODULE_NAME).o
+else
 obj-m += $(MODULE_NAME).o
+endif
 
 GPS_DRV_CONTROL_LNA := n
 GPS_DL_SUPPORT := n
