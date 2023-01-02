@@ -200,8 +200,6 @@ struct nvt_ts_data {
 	struct work_struct resume_work;
 	int result_type;
 	int ic_state;
-	bool palm_sensor_changed;
-	bool palm_sensor_switch;
 	struct notifier_block power_supply_notif;
 	struct work_struct power_supply_work;
 	struct power_supply *battery_psy;
