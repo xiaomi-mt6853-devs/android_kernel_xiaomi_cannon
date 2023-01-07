@@ -36,6 +36,10 @@ extern int mtkfb_set_backlight_level(int level, int div);
 #endif
 
 #define CONFIG_LEDS_BRIGHTNESS_CHANGED
+
+/* blmap size */
+#define BLMAP_SIZE 256
+
 /****************************************************************************
  * variables
  ***************************************************************************/
@@ -71,6 +75,7 @@ struct mtk_led_data {
 	int brightness;
 	struct mtk_leds_info	*parent;
 	struct led_debug_info debug;
+	unsigned int *blmap;
 };
 
 struct mtk_leds_info {
@@ -170,6 +175,20 @@ static int getLedDespIndex(char *name)
 /****************************************************************************
  * driver functions
  ***************************************************************************/
+static inline unsigned int brightness_mapping(struct mtk_led_data *led, unsigned int level)
+{
+	// Does this LED have a brightness mapping table?
+	if (led->blmap) {
+		// Yes, so use it to translate the brightness level
+		if (level >= BLMAP_SIZE) {
+			level = BLMAP_SIZE - 1;
+		}
+		level = led->blmap[level];
+	}
+
+	return level;
+}
+
 static int led_level_disp_set(struct mtk_led_data *s_led,
 	int brightness)
 {
@@ -219,7 +238,7 @@ int mt_leds_max_brightness_set(char *name, int percent, bool enable)
 	led_dat = container_of(leds_info->leds[index],
 		struct mtk_led_data, desp);
 
-	max_l = led_dat->conf.cdev.max_brightness;
+	max_l = (1 << led_dat->conf.led_bits) - 1;
 	limit_l = (percent * max_l) / 100;
 	pr_info("before: name: %s, percent : %d, limit_l : %d, enable: %d",
 		leds_info->leds[index]->name, percent, limit_l, enable);
@@ -280,6 +299,9 @@ static int led_level_set(struct led_classdev *led_cdev,
 	if (led_dat->brightness == brightness)
 		return 0;
 
+	led_dat->brightness = brightness;
+	brightness = brightness_mapping(led_dat, brightness);
+
 	trans_level = (
 		(((1 << led_dat->conf.trans_bits) - 1) * brightness
 		+ (((1 << led_dat->conf.led_bits) - 1) / 2))
@@ -292,7 +314,6 @@ static int led_level_set(struct led_classdev *led_cdev,
 		output_met_backlight_tag(brightness);
 #endif
 
-	led_dat->brightness = brightness;
 #ifdef CONFIG_LEDS_BRIGHTNESS_CHANGED
 	call_notifier(1, led_dat);
 #endif
@@ -305,7 +326,6 @@ static int led_level_set(struct led_classdev *led_cdev,
 		(((1 << led_dat->conf.led_bits) - 1) * trans_level
 		+ (((1 << led_dat->conf.trans_bits) - 1) / 2))
 		/ ((1 << led_dat->conf.trans_bits) - 1));
-	led_dat->brightness = brightness;
 #endif
 	led_level_disp_set(led_dat, brightness);
 	led_dat->last_level = brightness;
@@ -321,8 +341,8 @@ static int led_data_init(struct device *dev, struct mtk_led_data *s_led)
 	s_led->conf.cdev.flags = LED_CORE_SUSPENDRESUME;
 	s_led->conf.cdev.brightness_set_blocking = led_level_set;
 	s_led->brightness = s_led->conf.cdev.max_brightness;
-	s_led->conf.level = s_led->conf.cdev.max_brightness;
-	s_led->last_level = s_led->conf.cdev.max_brightness;
+	s_led->conf.level = (1 << s_led->conf.led_bits) - 1;
+	s_led->last_level = (1 << s_led->conf.led_bits) - 1;
 	ret = devm_led_classdev_register(dev, &(s_led->conf.cdev));
 	if (ret < 0) {
 		pr_notice("led class register fail!");
@@ -348,6 +368,7 @@ static int mtk_leds_parse_dt(struct device *dev,
 	struct mtk_led_data *s_led;
 	int ret = 0, num = 0, level = 0;
 	const char *state;
+	unsigned int blmap[BLMAP_SIZE] = { 0 };
 
 	leds_np = of_find_node_by_name(dev->of_node, "backlight");
 	if (!leds_np) {
@@ -386,6 +407,26 @@ static int mtk_leds_parse_dt(struct device *dev,
 			s_led->conf.max_level = s_led->conf.cdev.max_brightness;
 			pr_info("No max-brightness, use default: %d",
 				s_led->conf.max_level);
+		}
+
+		/* blmap is a 256 length unsigned int array */
+		ret = of_property_read_u32_array(child, "blmap",
+				blmap, BLMAP_SIZE);
+
+		if (!ret) {
+			// Allocate memory for the blmap
+			s_led->blmap = devm_kmalloc(dev, sizeof(unsigned int) * BLMAP_SIZE, GFP_KERNEL);
+			if (s_led->blmap) {
+				// Copy the blmap
+				memcpy(s_led->blmap, blmap, sizeof(unsigned int) * BLMAP_SIZE);
+				s_led->conf.cdev.max_brightness = BLMAP_SIZE - 1;
+
+				pr_info("%s's blmap is ready\n", s_led->conf.cdev.name);
+			} else {
+				pr_info("led dts can't allocate memory for blmap\n");
+			}
+		} else {
+			pr_info("led dts can't get blmap\n");
 		}
 		ret = of_property_read_string(child, "default-state", &state);
 		if (!ret) {
