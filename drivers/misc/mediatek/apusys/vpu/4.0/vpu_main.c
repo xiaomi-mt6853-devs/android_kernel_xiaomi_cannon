@@ -194,6 +194,7 @@ int vpu_send_cmd(int op, void *hnd, struct apusys_device *adev)
 	struct vpu_request *req;
 	struct apusys_cmd_hnd *cmd;
 	struct apusys_power_hnd *pw;
+	struct apusys_firmware_hnd *fw;
 	struct apusys_usercmd_hnd *ucmd;
 
 	vd = (struct vpu_device *)adev->private;
@@ -248,6 +249,11 @@ int vpu_send_cmd(int op, void *hnd, struct apusys_device *adev)
 		vpu_cmd_debug("%s: vpu%d: operation not allowed: %d\n",
 			      __func__, vd->id, op);
 		return -EACCES;
+	case APUSYS_CMD_FIRMWARE:
+		fw = (struct apusys_firmware_hnd *)hnd;
+		vpu_cmd_debug("%s: vpu%d: FIRMWARE, op: %d, name: %s\n",
+			      __func__, vd->id, fw->op, fw->name);
+		return vpu_firmware(vd, fw);
 	case APUSYS_CMD_USER:
 		ucmd = (struct apusys_usercmd_hnd *)hnd;
 		vpu_cmd_debug("%s: vpu%d: USER, op: 0x%x size %d\n",
