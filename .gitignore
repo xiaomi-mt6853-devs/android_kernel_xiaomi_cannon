@@ -131,3 +131,7 @@ all.config
 
 # Kdevelop4
 *.kdev4
+
+# DNM: Local build script
+build-cannon.sh
+out/
