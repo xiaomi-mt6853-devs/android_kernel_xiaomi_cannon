@@ -2,6 +2,8 @@
 # Near Field Communication (NFC) devices
 #
 
+source "drivers/nfc/p73-spi/Kconfig"
+
 menu "Near Field Communication (NFC) devices"
 	depends on NFC
 
@@ -26,6 +28,8 @@ config NFC_MEI_PHY
 	  Intel's Management Engine chip.
 
 	  If unsure, say N.
+
+source "drivers/nfc/pn553/Kconfig"
 
 config NFC_SIM
 	tristate "NFC hardware simulator driver"
