@@ -19,6 +19,14 @@
 #include "leds-mtk-disp.h"
 
 
+#ifdef CONFIG_BACKLIGHT_SUPPORT_LM36273
+extern int lm36273_brightness_set(int level);
+#endif
+
+#ifdef CONFIG_NOTIFY_BACKLIGHT_CANNON
+extern void cabc_backlight_value_notification(int backlight_value);
+#endif
+
 #ifdef CONFIG_DRM_MEDIATEK
 extern int mtkfb_set_backlight_level(int level, int div);
 #endif
@@ -170,8 +178,23 @@ static int led_level_disp_set(struct mtk_led_data *s_led,
 	if (brightness == s_led->conf.level)
 		return 0;
 
+	// lm36273 set backlight
+#ifdef CONFIG_BACKLIGHT_SUPPORT_LM36273
+	pr_debug("%s lm36273 set brightness: %d\n", __func__, brightness);
+	lm36273_brightness_set(brightness);
+#else
 #ifdef CONFIG_DRM_MEDIATEK
 	mtkfb_set_backlight_level(brightness, 0);
+#endif
+#endif
+
+#ifdef CONFIG_NOTIFY_BACKLIGHT_CANNON
+	//we report backlight value to als sensor here for cabc feature is changing backlight value
+	pr_debug("%s notify backlight(%d) to light sensor\n", __func__, brightness);
+	cabc_backlight_value_notification(brightness);
+#endif
+
+#ifdef CONFIG_DRM_MEDIATEK
 	s_led->conf.level = brightness;
 #endif
 	return 0;
