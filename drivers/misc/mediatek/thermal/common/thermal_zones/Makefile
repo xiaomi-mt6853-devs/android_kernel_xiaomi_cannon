@@ -266,6 +266,9 @@ endif
 
 obj-$(CONFIG_THERMAL) += mtk_tsAll.o
 obj-$(CONFIG_THERMAL) += mtk_ts_imgsensor.o
+obj-$(CONFIG_THERMAL) += mtk_xm_charger.o
+obj-$(CONFIG_THERMAL) += mtk_xm_LCD.o
+obj-$(CONFIG_THERMAL) += mtk_xm_quite.o
 endif
 
 

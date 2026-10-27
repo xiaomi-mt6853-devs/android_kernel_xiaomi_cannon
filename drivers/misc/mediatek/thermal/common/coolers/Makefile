@@ -172,6 +172,7 @@ ifeq ($(CONFIG_MTK_THERMAL_PA_VIA_ATCMD),y)
     obj-$(CONFIG_THERMAL) += mtk_cooler_mutt_gen97.o
 endif
 
+ifneq ($(CONFIG_MTK_PLATFORM), "mt6853")
 ifeq ($(CONFIG_MTK_PUMP_EXPRESS_PLUS_30_SUPPORT),y)
 	obj-$(CONFIG_THERMAL) += mtk_cooler_bcct_v2.o
 else
@@ -184,10 +185,19 @@ else
 		obj-$(CONFIG_THERMAL) += mtk_cooler_bcct.o
 	endif
 endif
+endif
 obj-$(CONFIG_THERMAL) += mtk_cooler_atm.o
 obj-$(CONFIG_THERMAL) += mtk_cooler_dtm.o
 obj-$(CONFIG_THERMAL) += mtk_cooler_sysrst.o
+ifneq ($(CONFIG_MTK_PLATFORM), "mt6853")
 obj-$(CONFIG_THERMAL) += mtk_cooler_VR_FPS.o
+endif
+endif
+
+ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6853"))
+obj-$(CONFIG_THERMAL) += mtk_cooler_gpu_cus.o
+obj-$(CONFIG_THERMAL) += mtk_cooler_char_curr_cus.o
+obj-$(CONFIG_THERMAL) += mtk_cooler_md_cus.o
 endif
 
 ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6885"))
