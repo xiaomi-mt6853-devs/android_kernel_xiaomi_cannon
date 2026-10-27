@@ -11,3 +11,7 @@ nanohub-objs += sensor_list.o
 nanohub-$(CONFIG_NANOHUB) += nanohub/main.o
 nanohub-$(CONFIG_NANOHUB) += nanohub/comms.o
 nanohub-$(CONFIG_NANOHUB_MTK_IPI) += nanohub/nanohub-mtk.o
+
+ifeq ($(CONFIG_J22_SAR),y)
+ccflags-y += -D CONFIG_J22_SAR
+endif
