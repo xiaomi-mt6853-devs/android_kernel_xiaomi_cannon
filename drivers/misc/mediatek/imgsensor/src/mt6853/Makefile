@@ -34,7 +34,9 @@ obj-y				+= ../common/$(COMMON_VERSION)/imgsensor_proc.o
 obj-y				+= ../common/$(COMMON_VERSION)/imgsensor_sensor_list.o
 obj-y				+= ../common/$(COMMON_VERSION)/seninf.o
 ifneq ($(ARCH_MTK_PROJECT), k6833v1_64_mt6317)
+ifneq ($(ARCH_MTK_PROJECT), k6853v1_64_6360)
 obj-y				+= ../common/$(COMMON_VERSION)/imgsensor_pwr_seq.o
+endif
 endif
 
 define FILTER_DRV
@@ -100,6 +102,13 @@ $(info imgsensor subdir-ccflags-y = $(subdir-ccflags-y))
 
 
 ifeq ($(ARCH_MTK_PROJECT), k6853v1_64_6360_alpha)
+subdir-ccflags-y += -DNEED_LATE_INITCALL
+endif
+
+# XIAOMI: libin16 change it, otherwise regulator_set_voltage
+# will occur KE when using i2c driver pm8008 or fan53870
+# etc. LDO chips
+ifeq ($(ARCH_MTK_PROJECT), k6853v1_64_6360)
 subdir-ccflags-y += -DNEED_LATE_INITCALL
 endif
 
