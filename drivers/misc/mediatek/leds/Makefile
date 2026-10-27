@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0
 
+ifeq (y, $(CONFIG_MACH_MT6853))
+ccflags-y += -D CONFIG_NOTIFY_BACKLIGHT_CANNON
+endif
+
 ifdef CONFIG_LEDS_MTK_DISP
 obj-$(CONFIG_LEDS_MTK_DISP)		+= leds-mtk-disp.o
+obj-$(CONFIG_BACKLIGHT_SUPPORT_LM36273) += leds-lm36273.o
 else ifdef CONFIG_LEDS_MTK_PWM
 obj-$(CONFIG_LEDS_MTK_PWM)		+= leds-mtk-pwm.o
 else ifdef CONFIG_LEDS_MTK_I2C
