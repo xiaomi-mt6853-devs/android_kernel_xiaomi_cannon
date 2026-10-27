@@ -130,6 +130,10 @@ obj-$(CONFIG_TOUCHSCREEN_ROHM_BU21023)	+= rohm_bu21023.o
 obj-$(CONFIG_TOUCHSCREEN_MTK_FOCALTECH_HD)	+= focaltech_hd_touch/
 obj-$(CONFIG_TOUCHSCREEN_MTK_FOCALTECH_FHD)	+= focaltech_fhd_touch/
 obj-$(CONFIG_TOUCHSCREEN_MTK_SYNAPTICS_I2C_RMI4)	+=  synaptics_i2c_rmi4/
+obj-$(CONFIG_XIAOMI_SPI_TOUCH) += xiaomi-spi-tp/
+obj-$(CONFIG_TOUCHSCREEN_NT36xxx_HOSTDL_SPI) += NT36672A/
+obj-$(CONFIG_TOUCHSCREEN_FTS8719) += fts8719/
+
 TOUCH_LISTS := $(subst ",,$(CONFIG_TOUCHSCREEN_MTK_TOUCH))
 obj-y += $(foreach TOUCH,$(TOUCH_LISTS),$(TOUCH)/)
 obj-y += double_click.o
