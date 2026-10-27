@@ -315,6 +315,15 @@ config MTK_SENSOR_ARCHITECTURE
 	  with mediatek sensor architecture.
 	  If unsure, set dummy.
 
+config J22_SAR
+	tristate "j22_sar"
+	default N
+	help
+	  Enable support for the j22 sar.
+	  This driver supports the j22 sar.
+
+	  If in doubt, say N here.
+
 source "drivers/misc/mediatek/sensors-1.0/Kconfig"
 endmenu # Sensors
 
