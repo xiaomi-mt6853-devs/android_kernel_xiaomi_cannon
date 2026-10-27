@@ -188,6 +188,7 @@
 #define OV8858_SENSOR_ID                        0x8858
 #define OV8858S_SENSOR_ID                      (0x8858+1)
 #define OV8856_SENSOR_ID                        0x885A
+#define OV8856OFILM_SENSOR_ID                   0x885A
 #define OV8830_SENSOR_ID                        0x8830
 #define OV8825_SENSOR_ID                        0x8825
 #define OV7675_SENSOR_ID                        0x7673
@@ -228,6 +229,7 @@
 #define S5K3P8SX_SENSOR_ID                      0x3108
 #define S5K2L7_SENSOR_ID                        0x20C7
 #define S5K3L6_SENSOR_ID                        0x30C6
+#define S5K3L6OFILM_SENSOR_ID                   0x30c6
 #define S5K3L8_SENSOR_ID                        0x30C8
 #define S5K3M3_SENSOR_ID                        0x30D3
 #define S5K3M5SX_SENSOR_ID                      0x30D5
@@ -367,6 +369,9 @@
 #define IMX355_SENSOR_ID                        0x0355
 #define OV13B10_SENSOR_ID                       0x560d42
 #define OV02B10_SENSOR_ID                       0x002b
+#define OV02B10OFILM_SENSOR_ID                  0x002b
+#define S5KGM1STOFILM_SENSOR_ID                 0xf8d1
+#define HI259OFILM_SENSOR_ID                    0x00e1
 
 
 #define OV48B_SENSOR_ID                         0x564842
@@ -440,6 +445,9 @@
 #define SENSOR_DRVNAME_OV8858_MIPI_RAW          "ov8858_mipi_raw"
 #define SENSOR_DRVNAME_OV8858S_MIPI_RAW         "ov8858s_mipi_raw"
 #define SENSOR_DRVNAME_OV8856_MIPI_RAW          "ov8856_mipi_raw"
+#define SENSOR_DRVNAME_OV8856OFILM_MIPI_RAW     "ov8856ofilm_mipi_raw"
+#define SENSOR_DRVNAME_OV02B10OFILM_MIPI_RAW    "ov02b10ofilm_mipi_raw"
+#define SENSOR_DRVNAME_HI259OFILM_MIPI_RAW      "hi259ofilm_mipi_raw"
 #define SENSOR_DRVNAME_OV8830_RAW               "ov8830_raw"
 #define SENSOR_DRVNAME_OV8825_MIPI_RAW          "ov8825_mipi_raw"
 #define SENSOR_DRVNAME_OV7675_YUV               "ov7675_yuv"
@@ -485,6 +493,8 @@
 #define SENSOR_DRVNAME_S5K3P8SX_MIPI_RAW        "s5k3p8sx_mipi_raw"
 #define SENSOR_DRVNAME_S5K2L7_MIPI_RAW          "s5k2l7_mipi_raw"
 #define SENSOR_DRVNAME_S5K3L6_MIPI_RAW          "s5k3l6_mipi_raw"
+#define SENSOR_DRVNAME_S5K3L6OFILM_MIPI_RAW     "s5k3l6ofilm_mipi_raw"
+#define SENSOR_DRVNAME_S5KGM1STOFILM_MIPI_RAW   "s5kgm1stofilm_mipi_raw"
 #define SENSOR_DRVNAME_S5K3L8_MIPI_RAW          "s5k3l8_mipi_raw"
 #define SENSOR_DRVNAME_S5K3M3_MIPI_RAW          "s5k3m3_mipi_raw"
 #define SENSOR_DRVNAME_S5K3M5SX_MIPI_RAW        "s5k3m5sx_mipi_raw"
