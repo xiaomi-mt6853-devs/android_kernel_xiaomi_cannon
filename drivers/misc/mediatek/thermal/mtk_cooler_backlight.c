@@ -20,177 +20,60 @@
 #define mtk_cooler_backlight_dprintk(fmt, args...)	\
 	pr_notice("thermal/cooler/backlight " fmt, ##args)
 
-#define BACKLIGHT_COOLER_NR 3
+#define BACKLIGHT_COOLER_NR 1
+#define MAX_BACKLIGHT_BRIGHTNESS 100
 
 static struct thermal_cooling_device
 *cl_backlight_dev[BACKLIGHT_COOLER_NR] = { 0 };
 
-static unsigned int g_cl_backlight_state[BACKLIGHT_COOLER_NR] = { 0 };
 extern int mt_leds_max_brightness_set(char *name, int percent, bool enable);
 
-/* static unsigned int g_cl_backlight_last_state[BACKLIGHT_COOLER_NR] = {0}; */
 static unsigned int g_cl_id[BACKLIGHT_COOLER_NR];
 static unsigned int g_backlight_level;
-static unsigned int g_backlight_last_level;
 
-
-static void mtk_cl_backlight_set_max_brightness_limit(void)
-{
-	if (g_backlight_last_level != g_backlight_level) {
-		mtk_cooler_backlight_dprintk("set brightness level = %d\n",
-				g_backlight_level);
-
-		switch (g_backlight_level) {
-		case 0:
-			/* 100% */
-			#if defined(CONFIG_MTK_LEDS) && \
-				(defined(CONFIG_LEDS_MTK_DISP) || \
-				defined(CONFIG_LEDS_MTK_PWM) || \
-				defined(CONFIG_LEDS_MTK_I2C))
-			mt_leds_max_brightness_set("lcd-backlight", 100, 0);
-			#elif defined(CONFIG_LEDS_MTK_DISP) || \
-				  defined(CONFIG_LEDS_MTK_PWM) || \
-				  defined(CONFIG_LEDS_MTK_I2C)
-			setMaxBrightness("lcd-backlight", 100, 0);
-			#else
-			setMaxbrightness(255, 0);
-			#endif
-			break;
-		case 1:
-			/* 70% */
-			#if defined(CONFIG_MTK_LEDS) && \
-				(defined(CONFIG_LEDS_MTK_DISP) || \
-				defined(CONFIG_LEDS_MTK_PWM) || \
-				defined(CONFIG_LEDS_MTK_I2C))
-			mt_leds_max_brightness_set("lcd-backlight", 70, 0);
-			#elif defined(CONFIG_LEDS_MTK_DISP) || \
-				  defined(CONFIG_LEDS_MTK_PWM) || \
-				  defined(CONFIG_LEDS_MTK_I2C)
-			setMaxBrightness("lcd-backlight", 70, 0);
-			#else
-			setMaxbrightness(178, 1);
-			#endif
-			break;
-		case 2:
-			/* 40% */
-			#if defined(CONFIG_MTK_LEDS) && \
-				(defined(CONFIG_LEDS_MTK_DISP) || \
-				defined(CONFIG_LEDS_MTK_PWM) || \
-				defined(CONFIG_LEDS_MTK_I2C))
-			mt_leds_max_brightness_set("lcd-backlight", 40, 1);
-			#elif defined(CONFIG_LEDS_MTK_DISP) || \
-				  defined(CONFIG_LEDS_MTK_PWM) || \
-				  defined(CONFIG_LEDS_MTK_I2C)
-			setMaxBrightness("lcd-backlight", 40, 1);
-			#else
-			setMaxbrightness(102, 1);
-			#endif
-			break;
-		case 3:
-			/* 10% */
-			#if defined(CONFIG_MTK_LEDS) && \
-				(defined(CONFIG_LEDS_MTK_DISP) || \
-				defined(CONFIG_LEDS_MTK_PWM) || \
-				defined(CONFIG_LEDS_MTK_I2C))
-			mt_leds_max_brightness_set("lcd-backlight", 10, 1);
-			#elif defined(CONFIG_LEDS_MTK_DISP) || \
-				  defined(CONFIG_LEDS_MTK_PWM) || \
-				  defined(CONFIG_LEDS_MTK_I2C)
-			setMaxBrightness("lcd-backlight", 10, 1);
-			#else
-			setMaxbrightness(25, 1);
-			#endif
-			break;
-		default:
-			#if defined(CONFIG_MTK_LEDS) && \
-				(defined(CONFIG_LEDS_MTK_DISP) || \
-				defined(CONFIG_LEDS_MTK_PWM) || \
-				defined(CONFIG_LEDS_MTK_I2C))
-			mt_leds_max_brightness_set("lcd-backlight", 100, 0);
-			#elif defined(CONFIG_LEDS_MTK_DISP) || \
-				  defined(CONFIG_LEDS_MTK_PWM) || \
-				  defined(CONFIG_LEDS_MTK_I2C)
-			setMaxBrightness("lcd-backlight", 100, 0);
-			#else
-			setMaxbrightness(255, 0);
-			#endif
-			break;
-		}
-	}
-}
-
-	static int mtk_cl_backlight_get_max_state
+static int mtk_cl_backlight_get_max_state
 (struct thermal_cooling_device *cdev, unsigned long *state)
 {
-	*state = 1;
-	/* mtk_cooler_backlight_dprintk
-	 * ("mtk_cl_backlight_get_max_state() %d\n", *state);
-	 */
+	*state = MAX_BACKLIGHT_BRIGHTNESS;
 	return 0;
 }
 
-	static int mtk_cl_backlight_get_cur_state
-(struct thermal_cooling_device *cdev, unsigned long *state)
+static int mtk_cl_backlight_get_available
+(struct thermal_cooling_device *cdev, char *available)
 {
-	int nCoolerId;
-
-	/* Get Cooler ID */
-	nCoolerId = *((int *)cdev->devdata);
-
-	*state = g_cl_backlight_state[nCoolerId];
-	/* mtk_cooler_backlight_dprintk
-	 * ("mtk_cl_backlight_get_cur_state() %d CoolerID:%d\n",
-	 * state, nCoolerId);
-	 */
+	sprintf(available, "%d", MAX_BACKLIGHT_BRIGHTNESS);
 	return 0;
 }
 
-	static int mtk_cl_backlight_set_cur_state
+static int mtk_cl_backlight_get_cur_state
+(struct thermal_cooling_device *cdev, unsigned long *state)
+{
+	*state = g_backlight_level;
+	return 0;
+}
+
+static int mtk_cl_backlight_set_cur_state
 (struct thermal_cooling_device *cdev, unsigned long state)
 {
-	int i;
-	int nCoolerId;		/* /< Backlight Cooler ID */
+	int enable = (state >= MAX_BACKLIGHT_BRIGHTNESS) ? 0 : 1;
 
-	/* Get Cooler ID */
-	nCoolerId = *((int *)cdev->devdata);
+	state = (state > MAX_BACKLIGHT_BRIGHTNESS)
+		? MAX_BACKLIGHT_BRIGHTNESS : state;
 
-	/* mtk_cooler_backlight_dprintk
-	 * ("mtk_cl_backlight_set_cur_state() %d CoolerID:%d\n",
-	 * state, nCoolerId);
-	 */
-
-	g_cl_backlight_state[nCoolerId] = state;
-
-	g_backlight_level = 0;
-	for (i = 0; i < BACKLIGHT_COOLER_NR; i++)
-		g_backlight_level += g_cl_backlight_state[i];
-
-	/* Mark for test */
-	/* if(g_backlight_last_level != g_backlight_level) */
-	{
-		/* send uevent to notify current call must be dropped
-		 */
-		/* char event[20] = {0}; */
-		/* char *envp[] = { event, NULL }; */
-		/* sprintf(event, "BACKLIGHT=%d", g_backlight_level);
-		 * ///< BACKLIGHT01=1 ...
-		 */
-		/* kobject_uevent_env
-		 * (&(cl_backlight_dev[nCoolerId]->device.kobj),
-		 * KOBJ_CHANGE, envp);
-		 */
-
-		mtk_cl_backlight_set_max_brightness_limit();
-
-		g_backlight_last_level = g_backlight_level;
-
-		/* mtk_cooler_backlight_dprintk
-		 * ("mtk_cl_backlight_set_cur_state()
-		 * event:%s g_backlight_level:%d\n",
-		 * event, g_backlight_level);
-		 */
-
-	}
+#if defined(CONFIG_MTK_LEDS) && \
+	(defined(CONFIG_LEDS_MTK_DISP) || \
+	defined(CONFIG_LEDS_MTK_PWM) || \
+	defined(CONFIG_LEDS_MTK_I2C))
+	mt_leds_max_brightness_set("lcd-backlight", state, enable);
+#elif defined(CONFIG_LEDS_MTK_DISP) || \
+	  defined(CONFIG_LEDS_MTK_PWM) || \
+	  defined(CONFIG_LEDS_MTK_I2C)
+	setMaxBrightness("lcd-backlight", state, enable);
+#else
+	setMaxbrightness(state, enable);
+#endif
+	g_backlight_level = state;
+	mtk_cooler_backlight_dprintk("%s: %d\n", __func__, g_backlight_level);
 
 	return 0;
 }
@@ -200,6 +83,7 @@ static struct thermal_cooling_device_ops mtk_cl_backlight_ops = {
 	.get_max_state = mtk_cl_backlight_get_max_state,
 	.get_cur_state = mtk_cl_backlight_get_cur_state,
 	.set_cur_state = mtk_cl_backlight_set_cur_state,
+	.get_available = mtk_cl_backlight_get_available,
 };
 
 static int mtk_cooler_backlight_register_ltf(void)
@@ -211,7 +95,7 @@ static int mtk_cooler_backlight_register_ltf(void)
 	for (i = 0; i < BACKLIGHT_COOLER_NR; i++) {
 		char temp[20] = { 0 };
 
-		sprintf(temp, "mtk-cl-backlight%02d", i + 1);
+		sprintf(temp, "mtk-cl-backlight");
 		/* /< Cooler Name: mtk-cl-backlight01 */
 
 		g_cl_id[i] = i;
