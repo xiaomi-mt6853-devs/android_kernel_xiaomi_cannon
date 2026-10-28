@@ -38,6 +38,8 @@
 #include "lens_info.h"
 #include "lens_list.h"
 
+extern int camera_power;
+
 #define AF_DRVNAME "MAINAF"
 
 #if defined(CONFIG_MTK_LEGACY)
@@ -188,7 +190,16 @@ static void camaf_power_init(void)
 		lens_device->of_node = node;
 
 		if (vcamaf_ldo == NULL) {
+#if defined(CONFIG_MACH_MT6853)
+			if (camera_power == 2)
+				vcamaf_ldo = regulator_get(lens_device,
+					"cam0_vcamafp");
+			else
+				vcamaf_ldo = regulator_get(lens_device,
+					"cam0_vcamaf");
+#else
 			vcamaf_ldo = regulator_get(lens_device, CAMAF_PMIC);
+#endif
 			if (IS_ERR(vcamaf_ldo)) {
 				ret = PTR_ERR(vcamaf_ldo);
 				vcamaf_ldo = NULL;
@@ -232,8 +243,14 @@ static void camaf_power_on(void)
 	int ret;
 
 	if (vcamaf_ldo) {
+		ret = regulator_set_voltage(vcamaf_ldo, 2800000, 2800000);
+		if (ret)
+			LOG_INF("regulator set voltage fail (%d)\n", ret);
+
 		ret = regulator_enable(vcamaf_ldo);
 		LOG_INF("regulator enable (%d)\n", ret);
+
+		usleep_range(5000, 5500);
 	}
 
 	if (vcamaf_pio && vcamaf_pio_on) {
