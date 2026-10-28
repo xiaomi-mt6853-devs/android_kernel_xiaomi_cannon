@@ -10,7 +10,7 @@
 #include <linux/slab.h>
 #include "mtk_intf.h"
 
-#define PD_MIN_WATT 5000000
+#define PD_MIN_WATT 1000000
 #define PD_VBUS_IR_DROP_THRESHOLD 1200
 
 static struct pdc *pd;

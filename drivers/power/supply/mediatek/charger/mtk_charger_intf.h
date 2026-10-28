@@ -14,6 +14,9 @@
 #include <linux/timer.h>
 #include <linux/wait.h>
 #include <linux/alarmtimer.h>
+#include <linux/workqueue.h>
+#include <linux/ktime.h>
+#include <linux/power_supply.h>
 #include <mt-plat/v1/charger_type.h>
 #include <mt-plat/v1/mtk_charger.h>
 #include <mt-plat/v1/mtk_battery.h>
@@ -87,6 +90,17 @@ do {								\
 #define CHG_BAT_LT_STATUS	(1 << 5)
 #define CHG_TYPEC_WD_STATUS	(1 << 6)
 
+/* quick charge type */
+enum quick_charge_type {
+	QUICK_CHARGE_NORMAL = 0,
+	QUICK_CHARGE_FAST,
+};
+
+struct quick_charge {
+	enum power_supply_type adap_type;
+	enum quick_charge_type adap_cap;
+};
+
 /* charger_algorithm notify charger_dev */
 enum {
 	EVENT_EOC,
@@ -126,10 +140,28 @@ enum sw_jeita_state_enum {
 	TEMP_ABOVE_T4
 };
 
+#define MAX_STEP_CHG_ENTRIES	4
+
+struct range_data {
+	u32 low_threshold;
+	u32 high_threshold;
+	u32 value;
+};
+
+enum thermal_status_levels {
+	TEMP_SHUT_DOWN = 0,
+	TEMP_SHUT_DOWN_SMB,
+	TEMP_ALERT_LEVEL,
+	TEMP_ABOVE_RANGE,
+	TEMP_WITHIN_RANGE,
+	TEMP_BELOW_RANGE,
+};
+
 struct sw_jeita_data {
 	int sm;
 	int pre_sm;
 	int cv;
+	int pre_cv;
 	bool charging;
 	bool error_recovery_flag;
 };
@@ -267,6 +299,7 @@ struct charger_custom_data {
 
 	int vsys_watt;
 	int ibus_err;
+	int set_cap_delay;
 };
 
 struct charger_data {
@@ -416,6 +449,24 @@ struct charger_manager {
 	/* dynamic mivr */
 	bool enable_dynamic_mivr;
 
+	/* input suspend / thermal mitigation */
+	bool is_input_suspend;
+	int system_temp_level;
+	int system_temp_level_max;
+	int *thermal_mitigation_dcp;
+	int *thermal_mitigation_pd_base;
+
+	struct power_supply *usb_psy;
+	struct power_supply *battery_psy;
+	struct delayed_work conn_therm_work;
+	struct delayed_work check_init_boot;
+	struct delayed_work float_retry_work;
+	ktime_t entry_time;
+	int connector_temp;
+	int connect_therm_gpio;
+	enum thermal_status_levels thermal_status;
+	struct range_data cycle_count_cv_cfg[MAX_STEP_CHG_ENTRIES];
+
 	struct smartcharging sc;
 
 
@@ -474,6 +525,13 @@ bool __attribute__((weak)) is_usb_rdy(void)
 	return false;
 }
 #endif
+
+extern int mtk_chg_get_ts_temp(void);
+extern int charger_manager_get_ibus(u32 *ibus);
+extern bool reboot_first_flag;
+extern int charger_manager_get_quick_charge_type(void);
+extern bool charger_manager_pd_is_online(void);
+extern void mtk_chg_set_usb_type(enum power_supply_type type);
 
 /* procfs */
 #define PROC_FOPS_RW(name)						\

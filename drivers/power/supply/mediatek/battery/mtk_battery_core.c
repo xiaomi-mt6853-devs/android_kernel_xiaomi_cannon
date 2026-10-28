@@ -598,6 +598,8 @@ bool __attribute__ ((weak)) mt_usb_is_device(void)
 /* custom setting */
 /* ============================================================ */
 #ifdef MTK_GET_BATTERY_ID_BY_AUXADC
+static struct iio_channel *battery_id_channel;
+
 void fgauge_get_profile_id(void)
 {
 	int id_volt = 0;
@@ -627,6 +629,8 @@ void fgauge_get_profile_id(void)
 		__func__, ret);
 		return;
 	}
+
+	battery_id_channel = channel;
 
 	if (channel)
 		ret = iio_read_channel_processed(channel, &auxadc_voltage);
@@ -680,6 +684,23 @@ void fgauge_get_profile_id(void)
 		get_ec()->debug_bat_id_value);
 }
 #endif
+
+int battery_get_bat_resistance_id(void)
+{
+#ifdef MTK_GET_BATTERY_ID_BY_AUXADC
+	int auxadc_voltage = 0;
+
+	if (!battery_id_channel)
+		return 0;
+
+	if (iio_read_channel_processed(battery_id_channel, &auxadc_voltage) < 0)
+		return 0;
+
+	return auxadc_voltage * 1500 / 4096;
+#else
+	return 0;
+#endif
+}
 
 void fg_custom_init_from_header(void)
 {

@@ -58,6 +58,13 @@
 #include "mtk_charger_intf.h"
 #include "mtk_switch_charging.h"
 #include "mtk_intf.h"
+#include "mtk_charger_init.h"
+
+#define is_between(left, right, value) \
+			(((left) >= (right) && (left) >= (value) \
+						&& (value) >= (right)) \
+					|| ((left) <= (right) && (left) <= (value) \
+									&& (value) <= (right)))
 
 struct tag_bootmode {
 	u32 size;
@@ -183,13 +190,16 @@ static void swchg_select_charging_current_limit(struct charger_manager *info)
 
 	if ((boot_mode == META_BOOT) ||
 		(boot_mode == ADVMETA_BOOT)) {
-		pdata->input_current_limit = 200000; /* 200mA */
+		pdata->input_current_limit = 500000; /* 500mA */
+		chr_err("meta mode set icl 500ma\n");
 		goto done;
 	}
 
 	if (info->atm_enabled == true && (info->chr_type == STANDARD_HOST ||
 	    info->chr_type == CHARGING_HOST)) {
-		pdata->input_current_limit = 100000; /* 100mA */
+		pdata->input_current_limit = 500000; /* 500mA */
+		pdata->charging_current_limit = 500000;
+		chr_err("atm mode set icl 500ma\n");
 		goto done;
 	}
 
@@ -267,6 +277,9 @@ static void swchg_select_charging_current_limit(struct charger_manager *info)
 				info->data.apple_2_1a_charger_current;
 		pdata->charging_current_limit =
 				info->data.apple_2_1a_charger_current;
+	} else if (info->chr_type == CHARGER_UNKNOWN) {
+		pdata->input_current_limit = 0;
+		pdata->charging_current_limit = 0;
 	}
 
 	if (info->enable_sw_jeita) {
@@ -353,22 +366,98 @@ done:
 	mutex_unlock(&swchgalg->ichg_aicr_access_mutex);
 }
 
+static int get_cycle_count_cv(struct range_data *range, int threshold,
+				int *index, int *val)
+{
+	int i;
+
+	*index = -EINVAL;
+
+	/*
+	 * If the threshold is lesser than the minimum allowed range,
+	 * return -ENODATA.
+	 */
+	if (threshold < range[0].low_threshold)
+		return -ENODATA;
+
+	/* try to find the matching index */
+	for (i = 0; i < MAX_STEP_CHG_ENTRIES; i++) {
+		if (!range[i].high_threshold && !range[i].low_threshold) {
+			/* First invalid table entry; exit loop */
+			break;
+		}
+
+		if (is_between(range[i].low_threshold,
+					range[i].high_threshold, threshold)) {
+			*index = i;
+			*val = range[i].value;
+			break;
+		}
+	}
+
+	if (*index == -EINVAL) {
+		if (i == MAX_STEP_CHG_ENTRIES) {
+			*index = (i - 1);
+			*val = range[*index].value;
+		}
+	}
+
+	return 0;
+}
+
 static void swchg_select_cv(struct charger_manager *info)
 {
 	u32 constant_voltage;
+	int cycle_count_cv = 0;
+	union power_supply_propval val;
 
-	if (info->enable_sw_jeita)
+	if (info->battery_psy &&
+	    !power_supply_get_property(info->battery_psy,
+			POWER_SUPPLY_PROP_CYCLE_COUNT, &val)) {
+		int index = 0;
+
+		get_cycle_count_cv(info->cycle_count_cv_cfg, val.intval,
+				&index, &cycle_count_cv);
+	}
+
+	if (info->enable_sw_jeita) {
+		if (info->sw_jeita.cv != info->sw_jeita.pre_cv) {
+			u32 sw_jeita_cv = info->sw_jeita.cv / 1000;
+
+			if (sw_jeita_cv == 0)
+				sw_jeita_cv = info->data.battery_cv / 1000;
+
+			if (battery_get_bat_voltage() > sw_jeita_cv) {
+				chr_err("%s: vbat:%d > cv:%d, leave charging!\n",
+					__func__, battery_get_bat_voltage(),
+					sw_jeita_cv);
+				return;
+			}
+		}
+
 		if (info->sw_jeita.cv != 0) {
-			charger_dev_set_constant_voltage(info->chg1_dev,
-							info->sw_jeita.cv);
+			if (cycle_count_cv >= BATTERY_CV_MIN &&
+			    cycle_count_cv <= info->sw_jeita.cv)
+				charger_dev_set_constant_voltage(
+					info->chg1_dev, cycle_count_cv);
+			else
+				charger_dev_set_constant_voltage(
+					info->chg1_dev, info->sw_jeita.cv);
 			return;
 		}
+	}
 
 	/* dynamic cv*/
 	constant_voltage = info->data.battery_cv;
 	mtk_get_dynamic_cv(info, &constant_voltage);
 
-	charger_dev_set_constant_voltage(info->chg1_dev, constant_voltage);
+	if (cycle_count_cv >= BATTERY_CV_MIN &&
+	    cycle_count_cv <= constant_voltage)
+		charger_dev_set_constant_voltage(info->chg1_dev,
+						 cycle_count_cv);
+	else
+		charger_dev_set_constant_voltage(info->chg1_dev,
+						 constant_voltage);
 }
 
 static void swchg_turn_on_charging(struct charger_manager *info)
@@ -402,10 +491,9 @@ static void swchg_turn_on_charging(struct charger_manager *info)
 	} else if ((boot_mode == META_BOOT) ||
 			(boot_mode == ADVMETA_BOOT)) {
 		charging_enable = false;
-		info->chg1_data.input_current_limit = 200000; /* 200mA */
-	charger_dev_set_input_current(info->chg1_dev,
-					info->chg1_data.input_current_limit);
-		chr_err("In meta mode, disable charging and set input current limit to 200mA\n");
+		charger_dev_set_input_current(info->chg1_dev, 500000);
+		charger_dev_set_charging_current(info->chg1_dev, 500000);
+		chr_err("In meta mode, disable charging and set input current limit to 500mA\n");
 	} else {
 		mtk_pe20_start_algorithm(info);
 		if (mtk_pe20_get_is_connect(info) == false)
@@ -608,7 +696,7 @@ static int mtk_switch_chr_pe40_run(struct charger_manager *info)
 	}
 
 	data->input_current_limit = info->chg1_data.input_current_limit;
-	data->charging_current_limit = info->chg1_data.charging_current_limit;
+	data->charging_current_limit = info->chg1_data.input_current_limit;
 	data->pe40_max_vbus = pdata->pe40_max_vbus;
 	data->high_temp_to_leave_pe40 = pdata->high_temp_to_leave_pe40;
 	data->high_temp_to_enter_pe40 = pdata->high_temp_to_enter_pe40;
@@ -680,10 +768,18 @@ static int select_pdc_charging_current_limit(struct charger_manager *info)
 
 	pdata = &info->chg1_data;
 
-	pdata->input_current_limit =
-		info->data.pd_charger_current;
-	pdata->charging_current_limit =
-		info->data.pd_charger_current;
+	if (info->chr_type == STANDARD_CHARGER) {
+		pdata->input_current_limit =
+			info->data.pd_charger_current;
+		pdata->charging_current_limit =
+			info->data.pd_charger_current;
+	} else if (info->chr_type == STANDARD_HOST) {
+		pdata->input_current_limit = 1500000;
+		pdata->charging_current_limit = 1500000;
+	} else {
+		pdata->input_current_limit = 0;
+		pdata->charging_current_limit = 0;
+	}
 
 	sc_select_charging_current(info, pdata);
 

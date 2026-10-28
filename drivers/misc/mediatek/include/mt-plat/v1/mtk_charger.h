@@ -102,6 +102,11 @@ extern int charger_manager_enable_charging(
 	struct charger_consumer *consumer,
 	int idx,
 	bool en);
+extern int charger_manager_set_input_suspend(int suspend);
+extern int charger_manager_is_input_suspend(void);
+extern int charger_manager_get_prop_system_temp_level(void);
+extern int charger_manager_get_prop_system_temp_level_max(void);
+extern void charger_manager_set_prop_system_temp_level(int temp_level);
 extern int charger_manager_get_zcv(
 	struct charger_consumer *consumer,
 	int idx,

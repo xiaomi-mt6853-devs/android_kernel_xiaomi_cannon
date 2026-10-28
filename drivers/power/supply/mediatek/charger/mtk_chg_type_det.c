@@ -94,6 +94,8 @@ struct chg_type_info {
 	bool ignore_usb;
 	bool plugin;
 	bool bypass_chgdet;
+	int cc_orientation;
+	int typec_mode;
 #ifdef CONFIG_MACH_MT6771
 	struct power_supply *chr_psy;
 	struct notifier_block psy_nb;
@@ -164,6 +166,14 @@ struct mt_charger {
 	enum charger_type chg_type;
 };
 
+static struct mt_charger *g_mt_chg;
+
+void mtk_chg_set_usb_type(enum power_supply_type type)
+{
+	if (g_mt_chg)
+		g_mt_chg->usb_desc.type = type;
+}
+
 static int mt_charger_online(struct mt_charger *mtk_chg)
 {
 	int ret = 0;
@@ -219,8 +229,15 @@ static int mt_charger_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_ONLINE:
 		val->intval = 0;
 		/* Force to 1 in all charger type */
-		if (mtk_chg->chg_type != CHARGER_UNKNOWN)
+		if (mtk_chg->chg_type != CHARGER_UNKNOWN &&
+		    !charger_manager_is_input_suspend())
 			val->intval = 1;
+		break;
+	case POWER_SUPPLY_PROP_PRESENT:
+		val->intval = (mtk_chg->chg_type != CHARGER_UNKNOWN);
+		break;
+	case POWER_SUPPLY_PROP_CONNECTOR_TEMP:
+		val->intval = mtk_chg_get_ts_temp();
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_TYPE:
 		val->intval = mtk_chg->chg_type;
@@ -314,6 +331,12 @@ static int mt_charger_set_property(struct power_supply *psy,
 
 	dump_charger_name(mtk_chg->chg_type);
 
+	if (mtk_chg->chg_type != CHARGER_UNKNOWN)
+		reboot_first_flag = false;
+
+	if (!charger_manager_pd_is_online())
+		mtk_chg->usb_desc.type = POWER_SUPPLY_TYPE_USB;
+
 	if (!cti->ignore_usb) {
 		/* usb */
 		if ((mtk_chg->chg_type == STANDARD_HOST) ||
@@ -374,15 +397,75 @@ static int mt_usb_get_property(struct power_supply *psy,
 	enum power_supply_property psp, union power_supply_propval *val)
 {
 	struct mt_charger *mtk_chg = power_supply_get_drvdata(psy);
+	int input_suspend;
 
 	switch (psp) {
 	case POWER_SUPPLY_PROP_ONLINE:
-		if ((mtk_chg->chg_type == STANDARD_HOST) ||
-			(mtk_chg->chg_type == CHARGING_HOST))
+		input_suspend = charger_manager_is_input_suspend();
+		if (((mtk_chg->chg_type == STANDARD_HOST) ||
+		     (mtk_chg->chg_type == CHARGING_HOST)) && !input_suspend)
+			val->intval = 1;
+		else if (reboot_first_flag && mt_charger_plugin() &&
+			 !input_suspend &&
+			 (mtk_chg->chg_type == CHARGER_UNKNOWN))
 			val->intval = 1;
 		else
 			val->intval = 0;
 		break;
+	case POWER_SUPPLY_PROP_PRESENT:
+		val->intval = (mtk_chg->chg_type != CHARGER_UNKNOWN);
+		break;
+	case POWER_SUPPLY_PROP_CONNECTOR_TEMP:
+		val->intval = mtk_chg_get_ts_temp();
+		break;
+	case POWER_SUPPLY_PROP_REAL_TYPE:
+		if (reboot_first_flag && mt_charger_plugin() &&
+		    (mtk_chg->chg_type == CHARGER_UNKNOWN) &&
+		    !charger_manager_pd_is_online()) {
+			val->intval = POWER_SUPPLY_TYPE_USB;
+			mtk_chg->usb_desc.type = POWER_SUPPLY_TYPE_USB;
+		} else if (charger_manager_pd_is_online()) {
+			val->intval = POWER_SUPPLY_TYPE_USB_PD;
+			mtk_chg->usb_desc.type = POWER_SUPPLY_TYPE_USB_PD;
+		} else {
+			switch (mtk_chg->chg_type) {
+			case STANDARD_HOST:
+			case CHARGING_HOST:
+				val->intval = POWER_SUPPLY_TYPE_USB;
+				break;
+			case NONSTANDARD_CHARGER:
+			case STANDARD_CHARGER:
+				val->intval = POWER_SUPPLY_TYPE_USB_DCP;
+				break;
+			default:
+				val->intval = POWER_SUPPLY_TYPE_USB;
+				break;
+			}
+			mtk_chg->usb_desc.type = val->intval;
+		}
+		break;
+	case POWER_SUPPLY_PROP_QUICK_CHARGE_TYPE:
+		val->intval = charger_manager_get_quick_charge_type();
+		break;
+	case POWER_SUPPLY_PROP_TYPEC_CC_ORIENTATION:
+		val->intval = 1 + mtk_chg->cti->cc_orientation;
+		break;
+	case POWER_SUPPLY_PROP_TYPEC_MODE:
+		val->intval = mtk_chg->cti->typec_mode;
+		break;
+	case POWER_SUPPLY_PROP_TYPE:
+		val->intval = mtk_chg->usb_desc.type;
+		break;
+	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
+		val->intval = battery_get_vbus();
+		break;
+	case POWER_SUPPLY_PROP_INPUT_CURRENT_NOW: {
+		u32 ibus = 0;
+
+		charger_manager_get_ibus(&ibus);
+		val->intval = -(int)ibus;
+		break;
+	}
 	case POWER_SUPPLY_PROP_CURRENT_MAX:
 		val->intval = 500000;
 		break;
@@ -406,6 +489,15 @@ static enum power_supply_property mt_ac_properties[] = {
 
 static enum power_supply_property mt_usb_properties[] = {
 	POWER_SUPPLY_PROP_ONLINE,
+	POWER_SUPPLY_PROP_PRESENT,
+	POWER_SUPPLY_PROP_CONNECTOR_TEMP,
+	POWER_SUPPLY_PROP_REAL_TYPE,
+	POWER_SUPPLY_PROP_TYPE,
+	POWER_SUPPLY_PROP_QUICK_CHARGE_TYPE,
+	POWER_SUPPLY_PROP_TYPEC_CC_ORIENTATION,
+	POWER_SUPPLY_PROP_TYPEC_MODE,
+	POWER_SUPPLY_PROP_VOLTAGE_NOW,
+	POWER_SUPPLY_PROP_INPUT_CURRENT_NOW,
 	POWER_SUPPLY_PROP_CURRENT_MAX,
 	POWER_SUPPLY_PROP_VOLTAGE_MAX,
 };
@@ -437,6 +529,22 @@ static void plug_in_out_handler(struct chg_type_info *cti, bool en, bool ignore)
 	wake_up_interruptible(&cti->waitq);
 skip:
 	mutex_unlock(&cti->chgdet_lock);
+}
+
+static int get_source_mode(struct tcp_notify *noti)
+{
+	switch (noti->typec_state.rp_level) {
+	case TYPEC_CC_VOLT_SNK_1_5:
+		return POWER_SUPPLY_TYPEC_SOURCE_MEDIUM;
+	case TYPEC_CC_VOLT_SNK_3_0:
+		return POWER_SUPPLY_TYPEC_SOURCE_HIGH;
+	case TYPEC_CC_VOLT_SNK_DFT:
+		return POWER_SUPPLY_TYPEC_SOURCE_DEFAULT;
+	default:
+		break;
+	}
+
+	return POWER_SUPPLY_TYPEC_NONE;
 }
 
 static int pd_tcp_notifier_call(struct notifier_block *pnb,
@@ -485,6 +593,7 @@ static int pd_tcp_notifier_call(struct notifier_block *pnb,
 		    noti->typec_state.new_state == TYPEC_ATTACHED_NORP_SRC)) {
 			pr_info("%s USB Plug in, pol = %d\n", __func__,
 					noti->typec_state.polarity);
+			cti->typec_mode = get_source_mode(noti);
 			plug_in_out_handler(cti, true, false);
 		} else if ((noti->typec_state.old_state == TYPEC_ATTACHED_SNK ||
 		    noti->typec_state.old_state == TYPEC_ATTACHED_CUSTOM_SRC ||
@@ -504,17 +613,21 @@ static int pd_tcp_notifier_call(struct notifier_block *pnb,
 					      &cti->pwr_off_work);
 				break;
 			}
+			cti->typec_mode = POWER_SUPPLY_TYPEC_NONE;
 			pr_info("%s USB Plug out\n", __func__);
 			plug_in_out_handler(cti, false, false);
 		} else if (noti->typec_state.old_state == TYPEC_ATTACHED_SRC &&
 			noti->typec_state.new_state == TYPEC_ATTACHED_SNK) {
 			pr_info("%s Source_to_Sink\n", __func__);
+			cti->typec_mode = POWER_SUPPLY_TYPEC_SINK;
 			plug_in_out_handler(cti, true, true);
 		}  else if (noti->typec_state.old_state == TYPEC_ATTACHED_SNK &&
 			noti->typec_state.new_state == TYPEC_ATTACHED_SRC) {
 			pr_info("%s Sink_to_Source\n", __func__);
+			cti->typec_mode = get_source_mode(noti);
 			plug_in_out_handler(cti, false, true);
 		}
+		cti->cc_orientation = noti->typec_state.polarity;
 		break;
 	}
 	return NOTIFY_OK;
@@ -729,6 +842,7 @@ static int mt_charger_probe(struct platform_device *pdev)
 	pr_info("%s\n", __func__);
 
 	mt_chg = devm_kzalloc(&pdev->dev, sizeof(*mt_chg), GFP_KERNEL);
+	g_mt_chg = mt_chg;
 	if (!mt_chg)
 		return -ENOMEM;
 
