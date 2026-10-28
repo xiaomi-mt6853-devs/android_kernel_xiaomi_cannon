@@ -1448,5 +1448,10 @@ config SND_SOC_SMARTPAINFO
 	  If unsure, say N.
 
 source "sound/soc/codecs/cs35l43/Kconfig"
+source "sound/soc/codecs/aw87359/Kconfig"
+source "sound/soc/codecs/aw87519/Kconfig"
+
+config HEADSET_DOUBLE_PA_SUPPORT
+	tristate "Double Analog PA & Headset"
 
 endmenu
