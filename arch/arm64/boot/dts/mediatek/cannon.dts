@@ -1,0 +1,75 @@
+/*
+ * Copyright (C) 2015 MediaTek Inc.
+ * Copyright (C) 2021 XiaoMi, Inc.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License version 2 as
+ * published by the Free Software Foundation.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU General Public License for more details.
+ */
+
+#include "mediatek/xiaomi-mt6853-common.dtsi"
+
+/*
+ * S-only overlay fragments.
+ *
+ * Present in the stock S dtbo but not in cannon-r-oss. Content taken from
+ * stock-dtbs/decompiled/dtbo.dts (fragment@3 and fragment@62).
+ */
+
+&mt6360_ldo {
+	sdcard_det_en = <1>;
+	sdcard_hlact = <0>;
+};
+
+&thermal_message {
+	board-sensor = "VIRTUAL-SENSOR";
+};
+
+#include "mediatek/novatek-nt36xxx-spi-cannon.dtsi"
+
+&spi4 {
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	touch_spi@0 {
+		compatible = "xiaomi,spi-for-tp";
+		reg = <0>;
+		status = "ok";
+		spi-max-frequency = <6000000>;
+	};
+};
+
+&ts_focal {
+	compatible = "focaltech,fts";
+	status = "ok";
+	spi-max-frequency = <4000000>; //4.5M
+	focaltech,reset-gpio = <&pio 15 0x00>;
+	focaltech,irq-gpio = <&pio 14 0x2002>;	//ONESHOT|FALLING
+	focaltech,max-touch-number = <10>;
+	focaltech,display-coords =  <0 0 1080 2340>;
+};
+
+&xiaomi_touch {
+    status = "ok";
+    compatible = "xiaomi-touch";
+    touch,name = "xiaomi-touch";
+};
+
+&odm {
+	simtray {
+		compatible = "xiaomi,simtray-status";
+		status-gpio = <&pio 77 0>;
+	};
+};
+#include <k6853v1_64_6360_k419/cust.dtsi>
+
+/ {
+        model = "CANNON";
+        compatible = "mediatek,MT6853";
+};
