@@ -1,0 +1,88 @@
+/*
+ * Copyright (C) 2010 - 2017 Novatek, Inc.
+ * Copyright (C) 2021 XiaoMi, Inc.
+ *
+ * $Revision$
+ * $Date$
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License for
+ * more details.
+ *
+ */
+
+&pio {
+	ts_int_active: ts_int_active {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO14__FUNC_GPIO14>;
+			slew-rate = <0>;
+			bias-pull-up;
+		};
+	};
+	ts_reset_active: ts_reset_active {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO15__FUNC_GPIO15>;
+			slew-rate = <0>;
+			bias-disable;
+			output-high;
+		};
+	};
+	ts_int_suspend: ts_int_suspend {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO14__FUNC_GPIO14>;
+			slew-rate = <0>;
+			bias-disable;
+		};
+	};
+	ts_reset_suspend: ts_reset_suspend {
+		pins_cmd_dat {
+			pinmux = <PINMUX_GPIO15__FUNC_GPIO15>;
+			slew-rate = <0>;
+			bias-disable;
+			output-low;
+		};
+	};
+};
+
+/* Novatek device tree node */
+&ts_novatek {
+		compatible = "novatek,NVT-ts-spi";
+		status = "ok";
+
+		spi-max-frequency = <5000000>;	//4800000,9600000,15000000,19200000 5M
+		novatek,reset-gpio = <&pio 15 0x00>;
+		novatek,irq-gpio = <&pio 14 0x2001>;
+		//novatek,reset-tddi = <&pio 44 0x00>;
+		pinctrl-names = "pmx_ts_active", "pmx_ts_suspend";
+		pinctrl-0 = <&ts_int_active &ts_reset_active>;
+		pinctrl-1 = <&ts_int_suspend &ts_reset_suspend>;
+
+		/* 672 */
+		//novatek,swrst-n8-addr = <0x01F01A>;
+
+		/* 672A */
+		novatek,swrst-n8-addr = <0x03F0FE>;
+		novatek,spi-rd-fast-addr = <0x03F310>;
+
+		novatek,config-array-size = <2>;
+		novatek,cfg_0 {
+			novatek,tp-vendor = <0x53>;
+			novatek,display-maker = <0x42>;
+			novatek,fw-name = "novatek_nt36672a_g7_fw01.bin";
+			novatek,mp-name = "novatek_nt36672a_g7_mp01.bin";
+			novatek,clicknum-file-name = "nvt+csot";
+		};
+		novatek,cfg_1 {
+			novatek,tp-vendor = <0x46>;
+			novatek,display-maker = <0x36>;
+			novatek,fw-name = "novatek_nt36672a_g7_fw02.bin";
+			novatek,mp-name = "novatek_nt36672a_g7_mp02.bin";
+			novatek,clicknum-file-name = "nvt+tianma";
+		};
+};
