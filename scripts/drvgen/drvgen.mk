@@ -28,9 +28,17 @@ DRVGEN_OUT := $(objtree)/arch/$(SRCARCH)/boot/dts
 endif
 export DRVGEN_OUT
 
-ALL_DRVGEN_FILE := $(MTK_PROJECT)/cust.dtsi
+DRVGEN_PROJECT := $(MTK_PROJECT)
 
-DWS_FILE := $(srctree)/$(DRVGEN_PATH)/$(MTK_PROJECT).dws
+DWS_FILE := $(srctree)/$(DRVGEN_PATH)/$(DRVGEN_PROJECT).dws
+ifeq ($(wildcard $(DWS_FILE)),)
+ifneq ($(wildcard $(srctree)/$(DRVGEN_PATH)/$(MTK_PROJECT)_k419.dws),)
+DRVGEN_PROJECT := $(MTK_PROJECT)_k419
+DWS_FILE := $(srctree)/$(DRVGEN_PATH)/$(DRVGEN_PROJECT).dws
+endif
+endif
+
+ALL_DRVGEN_FILE := $(DRVGEN_PROJECT)/cust.dtsi
 ifneq ($(wildcard $(DWS_FILE)),)
 DRVGEN_FILE_LIST := $(addprefix $(DRVGEN_OUT)/,$(ALL_DRVGEN_FILE))
 DRVGEN_FILE_LIST += $(PROJ_DTB_FILES)
@@ -48,6 +56,11 @@ $(DRVGEN_FILE_LIST): $(DRVGEN_TOOL) $(DWS_FILE) $(DRVGEN_FIG) $(PROJ_DTS_FILES)
 	       	| sed 's/\/cust\.dtsi[>"]//g' | sed 's/\/\*//g' | sed 's/\*\///g' | sed 's/ //g'`\
 		prj_path=$(DRVGEN_OUT)/$$base_prj ;\
 		dws_path=$(srctree)/$(DRVGEN_PATH)/$$base_prj.dws ;\
+		if [ ! -f $$dws_path ] && [ -f $(srctree)/$(DRVGEN_PATH)/$${base_prj}_k419.dws ] ; then \
+			base_prj=$${base_prj}_k419 ;\
+			prj_path=$(DRVGEN_OUT)/$$base_prj ;\
+			dws_path=$(srctree)/$(DRVGEN_PATH)/$$base_prj.dws ;\
+		fi ;\
 		if [ -f $$dws_path ] ; then \
 			mkdir -p $$prj_path ;\
 			$(python) $(DRVGEN_TOOL) $$dws_path $$prj_path $$prj_path cust_dtsi;\
