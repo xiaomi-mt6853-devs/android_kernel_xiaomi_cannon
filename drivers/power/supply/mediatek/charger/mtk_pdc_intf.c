@@ -115,13 +115,17 @@ end:
 static bool mtk_is_pdc_ready(struct charger_manager *info)
 {
 	if (info->pd_type == MTK_PD_CONNECT_PE_READY_SNK ||
-		info->pd_type == MTK_PD_CONNECT_PE_READY_SNK_PD30)
+		info->pd_type == MTK_PD_CONNECT_PE_READY_SNK_PD30) {
+		mtk_chg_set_usb_type(POWER_SUPPLY_TYPE_USB_PD);
 		return true;
+	}
 
 	if (info->pd_type == MTK_PD_CONNECT_PE_READY_SNK_APDO &&
 		info->enable_pe_4 == false &&
-		info->enable_pe_5 == false)
+		info->enable_pe_5 == false) {
+		mtk_chg_set_usb_type(POWER_SUPPLY_TYPE_USB_PD);
 		return true;
+	}
 
 	return false;
 }
@@ -344,6 +348,8 @@ int mtk_pdc_setup(struct charger_manager *info, int idx)
 		}
 
 		mtk_pdc_get_idx(info, idx, &pd->pd_boost_idx, &pd->pd_buck_idx);
+
+		msleep(info->data.set_cap_delay);
 	}
 
 	chr_err("[%s]idx:%d:%d:%d:%d vbus:%d cur:%d ret:%d\n", __func__,
