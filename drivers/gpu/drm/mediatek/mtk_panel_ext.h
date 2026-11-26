@@ -358,6 +358,9 @@ struct mtk_panel_funcs {
 	bool (*hbm_set_wait_state)(struct drm_panel *panel, bool wait);
 };
 
+int mtk_ddic_dsi_read_cmd(struct mtk_ddic_dsi_msg *cmd_msg);
+int mtk_ddic_dsi_send_cmd(struct mtk_ddic_dsi_msg *cmd_msg,
+			bool blocking);
 void mtk_panel_init(struct mtk_panel_ctx *ctx);
 void mtk_panel_add(struct mtk_panel_ctx *ctx);
 void mtk_panel_remove(struct mtk_panel_ctx *ctx);
