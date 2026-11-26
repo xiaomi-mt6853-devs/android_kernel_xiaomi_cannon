@@ -417,6 +417,7 @@ struct mtk_phy_instance {
 	int eye_term;
 	int eye_rev6;
 	int eye_disc;
+	int intr_cal;
 	int fsrxlvl;
 	int rx_sqth;
 	int eq_leq_shift;
@@ -1566,6 +1567,52 @@ static int u2_phy_instance_get_mode_ext(struct mtk_tphy *tphy, struct mtk_phy_in
 		return PHY_MODE_USB_OTG;
 }
 
+enum {
+	HW_VERSION_CN,
+	HW_VERSION_GL,
+	HW_VERSION_JP,
+};
+
+static int hw_version = HW_VERSION_CN;
+
+static int __init early_parse_hw_version(char *p)
+{
+	if (p) {
+		if (!strncmp(p, "CN", 2))
+			hw_version = HW_VERSION_CN;
+		else if (!strncmp(p, "GL", 2))
+			hw_version = HW_VERSION_GL;
+		else if (!strncmp(p, "JP", 2))
+			hw_version = HW_VERSION_JP;
+	}
+
+	return 0;
+}
+__setup("androidboot.hwc=", early_parse_hw_version);
+
+/*
+ * Region specific u2 tuning, selected by androidboot.hwc like on stock:
+ * CN reads "<prop>-cn", GL and JP read "<prop>-gl". Values not present
+ * in DT keep whatever the generic properties set.
+ */
+static void phy_parse_region_property(struct device *dev,
+				struct mtk_phy_instance *instance)
+{
+	const char *region = (hw_version == HW_VERSION_CN) ? "cn" : "gl";
+	char name[32];
+
+	snprintf(name, sizeof(name), "mediatek,eye-vrt-%s", region);
+	device_property_read_u32(dev, name, &instance->eye_vrt);
+	snprintf(name, sizeof(name), "mediatek,eye-term-%s", region);
+	device_property_read_u32(dev, name, &instance->eye_term);
+	snprintf(name, sizeof(name), "mediatek,eye-rev6-%s", region);
+	device_property_read_u32(dev, name, &instance->eye_rev6);
+	snprintf(name, sizeof(name), "mediatek,eye-disc-%s", region);
+	device_property_read_u32(dev, name, &instance->eye_disc);
+	snprintf(name, sizeof(name), "mediatek,intr-cal-%s", region);
+	device_property_read_u32(dev, name, &instance->intr_cal);
+}
+
 static void u2_phy_instance_set_mode(struct mtk_tphy *tphy,
 				     struct mtk_phy_instance *instance,
 				     enum phy_mode mode)
@@ -1599,6 +1646,7 @@ static void u2_phy_instance_set_mode(struct mtk_tphy *tphy,
 				 &instance->eq_leq_shift);
 		device_property_read_u32(dev, "mediatek,rev4",
 				 &instance->rev4);
+		phy_parse_region_property(dev, instance);
 		u2_phy_props_set(tphy, instance);
 		break;
 	case PHY_MODE_USB_HOST:
@@ -1627,6 +1675,7 @@ static void u2_phy_instance_set_mode(struct mtk_tphy *tphy,
 				 &instance->eq_leq_shift);
 		device_property_read_u32(dev, "mediatek,rev4",
 				 &instance->rev4);
+		phy_parse_region_property(dev, instance);
 		u2_phy_props_set(tphy, instance);
 		break;
 	case PHY_MODE_USB_OTG:
@@ -1999,6 +2048,7 @@ static void phy_parse_property(struct mtk_tphy *tphy,
 				 &instance->eq_leq_shift);
 	device_property_read_u32(dev, "mediatek,rev4",
 				 &instance->rev4);
+	phy_parse_region_property(dev, instance);
 
 	dev_dbg(dev, "bc12:%d, src:%d, vrt:%d, term:%d, rev6:%d, disc:%d, rx-sqth:%d, fsrxlvl:%d, eq-leq-shift:%d, rev4:%d\n",
 		instance->bc12_en, instance->eye_src,
@@ -2032,10 +2082,10 @@ static void u2_phy_props_set(struct mtk_tphy *tphy,
 	struct device *dev = &instance->phy->dev;
 	u32 tmp;
 
-	dev_info(dev, "%s, bc12:%d, src:%d, vrt:%d, term:%d, rev6:%d, dis:%d",
+	dev_info(dev, "%s, bc12:%d, src:%d, vrt:%d, term:%d, rev6:%d, dis:%d, intr_cal:%d",
 		__func__, instance->bc12_en, instance->eye_src,
 		instance->eye_vrt, instance->eye_term, instance->eye_rev6,
-		instance->eye_disc);
+		instance->eye_disc, instance->intr_cal);
 
 	if (instance->bc12_en) {
 		tmp = readl(com + U3P_U2PHYBC12C);
@@ -2076,6 +2126,13 @@ static void u2_phy_props_set(struct mtk_tphy *tphy,
 		tmp &= ~PA6_RG_U2_DISCTH;
 		tmp |= PA6_RG_U2_DISCTH_VAL(instance->eye_disc);
 		writel(tmp, com + U3P_USBPHYACR6);
+	}
+
+	if (instance->intr_cal) {
+		tmp = readl(com + U3P_USBPHYACR1);
+		tmp &= ~PA1_RG_U2_INTR_CAL;
+		tmp |= PA1_RG_U2_INTR_CAL_VAL(instance->intr_cal);
+		writel(tmp, com + U3P_USBPHYACR1);
 	}
 
 	if (instance->rx_sqth) {
