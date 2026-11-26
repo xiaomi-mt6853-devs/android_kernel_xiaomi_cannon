@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 /*
  * Copyright (c) 2019 MediaTek Inc.
+ * Copyright (C) 2021 XiaoMi, Inc.
 */
 
 #include <linux/clk.h>
@@ -35,7 +36,8 @@
 #endif
 
 #define ESD_TRY_CNT 5
-#define ESD_CHECK_PERIOD 2000 /* ms */
+#define ESD_CHECK_PERIOD 10 /* ms */
+#define MTK_DRM_ESD_CHECK 0
 
 /* pinctrl implementation */
 long _set_state(struct drm_crtc *crtc, const char *name)
@@ -282,6 +284,10 @@ static irqreturn_t _esd_check_ext_te_irq_handler(int irq, void *data)
 {
 	struct mtk_drm_esd_ctx *esd_ctx = (struct mtk_drm_esd_ctx *)data;
 
+	/* ignore ESD EINT while the panel is off or not initialized yet */
+	if (!esd_ctx->panel_init)
+		return IRQ_HANDLED;
+
 	atomic_set(&esd_ctx->ext_te_event, 1);
 	wake_up_interruptible(&esd_ctx->ext_te_wq);
 
@@ -414,6 +420,13 @@ done:
 	return ret;
 }
 
+static atomic_t panel_dead;
+
+int get_panel_dead_flag(void) {
+	return atomic_read(&panel_dead);
+}
+EXPORT_SYMBOL(get_panel_dead_flag);
+
 static int mtk_drm_esd_recover(struct drm_crtc *crtc)
 {
 	struct mtk_drm_crtc *mtk_crtc = to_mtk_crtc(crtc);
@@ -437,6 +450,9 @@ static int mtk_drm_esd_recover(struct drm_crtc *crtc)
 		goto done;
 	}
 	mtk_drm_idlemgr_kick(__func__, &mtk_crtc->base, 0);
+
+	/* force full panel reset/bias cycle even with double-tap wake on */
+	atomic_set(&panel_dead, 1);
 
 	mtk_ddp_comp_io_cmd(output_comp, NULL, CONNECTOR_PANEL_DISABLE, NULL);
 #ifdef CONFIG_MTK_MT6382_BDG
@@ -482,6 +498,8 @@ static int mtk_drm_esd_recover(struct drm_crtc *crtc)
 	}
 	mtk_drm_idlemgr_kick(__func__, &mtk_crtc->base, 0);
 	CRTC_MMP_MARK(drm_crtc_index(crtc), esd_recovery, 0, 5);
+
+	atomic_set(&panel_dead, 0);
 
 done:
 	CRTC_MMP_EVENT_END(drm_crtc_index(crtc), esd_recovery, 0, ret);
@@ -580,6 +598,47 @@ static int mtk_drm_esd_check_worker_kthread(void *data)
 	return 0;
 }
 
+static int mtk_drm_esd_recovery_check_worker_kthread(void *data)
+{
+	struct sched_param param = { .sched_priority = 87 };
+	struct drm_crtc *crtc = (struct drm_crtc *)data;
+	struct mtk_drm_private *private = crtc->dev->dev_private;
+	struct mtk_drm_crtc *mtk_crtc = to_mtk_crtc(crtc);
+	struct mtk_drm_esd_ctx *esd_ctx = mtk_crtc->esd_ctx;
+	int ret = 0;
+
+	sched_setscheduler(current, SCHED_RR, &param);
+
+	while (1) {
+		msleep(ESD_CHECK_PERIOD); /* 10ms */
+		ret = wait_event_interruptible(esd_ctx->ext_te_wq,
+					atomic_read(&esd_ctx->ext_te_event));
+		if (ret < 0) {
+			DDPMSG("[ESD]check thread waked up accidently\n");
+			continue;
+		}
+
+		DDPMSG("[ESD]check thread waked up successfully\n");
+		mutex_lock(&private->commit.lock);
+		DDP_MUTEX_LOCK(&mtk_crtc->lock, __func__, __LINE__);
+
+		/* 1.esd recovery */
+		mtk_drm_esd_recover(crtc);
+
+		/* 2.clear atomic  ext_te_event */
+		atomic_set(&esd_ctx->ext_te_event, 0);
+
+		DDP_MUTEX_UNLOCK(&mtk_crtc->lock, __func__, __LINE__);
+		mutex_unlock(&private->commit.lock);
+		DDPMSG("[ESD]check thread is over\n");
+
+		/* 3.other check & recovery */
+		if (kthread_should_stop())
+			break;
+	}
+	return 0;
+}
+
 void mtk_disp_esd_check_switch(struct drm_crtc *crtc, bool enable)
 {
 	struct mtk_drm_private *priv = crtc->dev->dev_private;
@@ -644,18 +703,20 @@ static void mtk_disp_esd_chk_init(struct drm_crtc *crtc)
 	}
 	mtk_crtc->esd_ctx = esd_ctx;
 
+	if (MTK_DRM_ESD_CHECK) {
 	esd_ctx->disp_esd_chk_task = kthread_create(
 		mtk_drm_esd_check_worker_kthread, crtc, "disp_echk");
+	}
+	else {
+		esd_ctx->disp_esd_chk_task = kthread_create(
+			mtk_drm_esd_recovery_check_worker_kthread, crtc, "disp_esd_check");
+	}
 
 	init_waitqueue_head(&esd_ctx->check_task_wq);
 	init_waitqueue_head(&esd_ctx->ext_te_wq);
 	atomic_set(&esd_ctx->check_wakeup, 0);
 	atomic_set(&esd_ctx->ext_te_event, 0);
-	atomic_set(&esd_ctx->target_time, 0);
-	if (panel_ext->params->cust_esd_check == 1)
-		esd_ctx->chk_mode = READ_LCM;
-	else
-		esd_ctx->chk_mode = READ_EINT;
+	esd_ctx->chk_mode = READ_EINT;
 	mtk_drm_request_eint(crtc);
 
 	wake_up_process(esd_ctx->disp_esd_chk_task);

@@ -67,7 +67,6 @@ int mtk_dprec_mmp_dump_ovl_layer(struct mtk_plane_state *plane_state);
 int mtk_dprec_mmp_dump_cwb_buffer(struct drm_crtc *crtc,
 	void *buffer, unsigned int buf_idx);
 int disp_met_set(void *data, u64 val);
-void mtk_drm_idlemgr_kick_ext(const char *source);
 unsigned int mtk_dbg_get_lfr_mode_value(void);
 unsigned int mtk_dbg_get_lfr_type_value(void);
 unsigned int mtk_dbg_get_lfr_enable_value(void);
