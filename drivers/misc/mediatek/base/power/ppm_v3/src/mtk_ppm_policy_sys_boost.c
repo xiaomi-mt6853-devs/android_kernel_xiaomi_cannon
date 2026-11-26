@@ -20,7 +20,7 @@ static struct ppm_policy_data sysboost_policy = {
 	.name			= __stringify(PPM_POLICY_SYS_BOOST),
 	.lock			= __MUTEX_INITIALIZER(sysboost_policy.lock),
 	.policy			= PPM_POLICY_SYS_BOOST,
-	.priority		= PPM_POLICY_PRIO_PERFORMANCE_BASE,
+	.priority		= PPM_POLICY_PRIO_POWER_BUDGET_BASE,
 	.update_limit_cb	= ppm_sysboost_update_limit_cb,
 	.status_change_cb	= ppm_sysboost_status_change_cb,
 };

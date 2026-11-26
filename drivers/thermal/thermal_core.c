@@ -65,7 +65,7 @@ static atomic_t temp_state = ATOMIC_INIT(0);
 static atomic_t lighter_event = ATOMIC_INIT(0);
 static char boost_buf[128];
 static struct device thermal_message_dev;
-const char *board_sensor = "VIRTUAL-SENSOR";
+const char *board_sensor;
 static char board_sensor_temp[128];
 
 static struct thermal_governor *def_governor;
@@ -1240,15 +1240,14 @@ static ssize_t
 thermal_boost_show(struct device *dev,
 				struct device_attribute *attr, char *buf)
 {
-       return snprintf(buf, PAGE_SIZE, boost_buf);
+       return snprintf(buf, PAGE_SIZE, "%s", boost_buf);
 }
 
 static ssize_t
 thermal_boost_store(struct device *dev,
 				struct device_attribute *attr, const char *buf, size_t len)
 {
-       int ret;
-       ret = snprintf(boost_buf, PAGE_SIZE, buf);
+       scnprintf(boost_buf, sizeof(boost_buf), "%s", buf);
        return len;
 }
 
@@ -1316,7 +1315,7 @@ cpu_limits_store(struct device *dev,
 		pr_err("input param error, can not prase param\n");
 		return -EINVAL;
 	}
-	if (cpu >= 0 && cpu <= 5)
+	if (cpu >= 0 && cpu <= 3)
 		cpu = 0;
 	else
 		cpu = 1;
@@ -1357,14 +1356,14 @@ static ssize_t
 thermal_board_sensor_temp_show(struct device *dev,
 				struct device_attribute *attr, char *buf)
 {
-       return snprintf(buf, PAGE_SIZE, board_sensor_temp);
+       return snprintf(buf, PAGE_SIZE, "%s", board_sensor_temp);
 }
 
 static ssize_t
 thermal_board_sensor_temp_store(struct device *dev,
 				struct device_attribute *attr, const char *buf, size_t len)
 {
-       snprintf(board_sensor_temp, PAGE_SIZE, buf);
+       scnprintf(board_sensor_temp, sizeof(board_sensor_temp), "%s", buf);
 
        return len;
 }
@@ -1871,6 +1870,22 @@ static struct notifier_block thermal_pm_nb = {
 	.notifier_call = thermal_pm_notify,
 };
 
+static int of_parse_thermal_message(void)
+{
+	struct device_node *np;
+
+	np = of_find_node_by_name(NULL, "thermal-message");
+	if (!np)
+		return -EINVAL;
+
+	if (of_property_read_string(np, "board-sensor", &board_sensor))
+		return -EINVAL;
+
+	pr_info("%s board sensor: %s\n", __func__, board_sensor);
+
+	return 0;
+}
+
 static int __init thermal_init(void)
 {
 	int result;
@@ -1889,6 +1904,11 @@ static int __init thermal_init(void)
 		pr_warn("Thermal: register screen state callback failed\n");
 	}
 #endif
+
+	result = of_parse_thermal_message();
+	if (result)
+		pr_warn("Thermal: Can not parse thermal message node, return %d\n",
+			result);
 
 	result = create_thermal_message_node();
 	if (result)
