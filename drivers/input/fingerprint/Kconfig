@@ -17,5 +17,20 @@ config MTK_FINGERPRINT_SELECT
 	string "sensor type"
 	default "GF318M"
 
+config FPC_FINGERPRINT
+	bool "FPC Fingerprint"
+	depends on INPUT
+	depends on MTK_FINGERPRINT_SUPPORT
+	help
+	  FPC fingerprint FPC's 102x/104x device.
+
+config GOODIX_CAP_FINGERPRINT
+	bool "Goodix CAP Fingerprint"
+	depends on INPUT
+	depends on MTK_FINGERPRINT_SUPPORT
+	help
+	  Goodix Fingerprint chip GF316M/GF318M/GF3118M/GF518M/
+	  GF5118M/GF516M/GF816M/GF3208/GF3206/GF3266/GF3288/
+	  GF5206/GF5216/GF5208 TEE driver
 
 endmenu
