@@ -89,6 +89,7 @@ struct mt6360_pmu_chg_info {
 	enum charger_type chg_type;
 	bool pwr_rdy;
 	bool bc12_en;
+	bool otg_enable;
 #ifdef CONFIG_TCPC_CLASS
 	bool tcpc_attach;
 #else
@@ -529,6 +530,7 @@ bool is_usb_rdy(struct device *dev)
 }
 #endif
 
+#define	DP_DM_CTL_N		0x00
 static int __mt6360_enable_usbchgen(struct mt6360_pmu_chg_info *mpci, bool en)
 {
 	int i, ret = 0;
@@ -666,6 +668,16 @@ static int mt6360_chgdet_post_process(struct mt6360_pmu_chg_info *mpci)
 #else
 	attach = mpci->pwr_rdy;
 #endif /* CONFIG_TCPC_CLASS */
+
+	/* Plug out during BC12 */
+	if (!attach) {
+		mpci->attach = attach;
+		ret = mt6360_pmu_reg_write(mpci->mpi,
+				MT6360_PMU_DPDM_CTRL, DP_DM_CTL_N);
+		mpci->chg_type = CHARGER_UNKNOWN;
+		goto out;
+	}
+
 	if (mpci->attach == attach) {
 		dev_info(mpci->dev, "%s: attach(%d) is the same\n",
 				    __func__, attach);
@@ -674,11 +686,6 @@ static int mt6360_chgdet_post_process(struct mt6360_pmu_chg_info *mpci)
 	}
 	mpci->attach = attach;
 	dev_info(mpci->dev, "%s: attach = %d\n", __func__, attach);
-	/* Plug out during BC12 */
-	if (!attach) {
-		mpci->chg_type = CHARGER_UNKNOWN;
-		goto out;
-	}
 	/* Plug in */
 	ret = mt6360_pmu_reg_read(mpci->mpi, MT6360_PMU_USB_STATUS1);
 	if (ret < 0)
@@ -1541,6 +1548,7 @@ static int mt6360_enable_otg(struct charger_device *chg_dev, bool en)
 	struct mt6360_pmu_chg_info *mpci = charger_get_data(chg_dev);
 	int ret = 0;
 
+	mpci->otg_enable = en;
 	dev_dbg(mpci->dev, "%s: en = %d\n", __func__, en);
 	ret = mt6360_enable_otg_wdt(mpci, en ? true : false);
 	if (ret < 0) {
@@ -1618,6 +1626,19 @@ static int mt6360_enable_chg_type_det(struct charger_device *chg_dev, bool en)
 out:
 	mutex_unlock(&mpci->chgdet_lock);
 #endif /* CONFIG_MT6360_PMU_CHARGER_TYPE_DETECT && CONFIG_TCPC_CLASS */
+	return ret;
+}
+
+static int mt6360_rerun_apsd(struct charger_device *chg_dev, bool en)
+{
+	struct mt6360_pmu_chg_info *mpci = charger_get_data(chg_dev);
+	int ret = 0;
+
+	if (!mpci->otg_enable &&
+			(mpci->chg_type == NONSTANDARD_CHARGER ||
+			 mpci->chg_type == STANDARD_CHARGER))
+		ret = mt6360_enable_chg_type_det(chg_dev, 1);
+
 	return ret;
 }
 
@@ -2025,6 +2046,7 @@ static const struct charger_ops mt6360_chg_ops = {
 	.enable_discharge = mt6360_enable_discharge,
 	/* Charger type detection */
 	.enable_chg_type_det = mt6360_enable_chg_type_det,
+	.rerun_apsd = mt6360_rerun_apsd,
 	/* ADC */
 	.get_adc = mt6360_get_adc,
 	.get_vbus_adc = mt6360_get_vbus,
@@ -2382,6 +2404,10 @@ static irqreturn_t mt6360_pmu_chrdet_ext_evt_handler(int irq, void *data)
 	dev_info(mpci->dev, "%s: pwr_rdy = %d\n", __func__, pwr_rdy);
 	if (ret < 0)
 		goto out;
+
+	if (!pwr_rdy)
+		mpci->attach = false;
+
 	if (mpci->pwr_rdy == pwr_rdy)
 		goto out;
 	mpci->pwr_rdy = pwr_rdy;
