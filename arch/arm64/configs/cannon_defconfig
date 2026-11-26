@@ -43,7 +43,7 @@ CONFIG_NL80211_TESTMODE=y
 # CONFIG_CFG80211_DEFAULT_PS is not set
 # CONFIG_CFG80211_CRDA_SUPPORT is not set
 # CONFIG_UEVENT_HELPER is not set
-CONFIG_EXTRA_FIRMWARE="valhall-1691526.wa"
+CONFIG_EXTRA_FIRMWARE="valhall-1691526.wa novatek_ts_fw.bin novatek_ts_mp.bin focaltech_ts_fw_xinli.bin focaltech_ts_fw_xinli3th.bin"
 CONFIG_EXTRA_FIRMWARE_DIR="firmware"
 # CONFIG_FW_CACHE is not set
 # CONFIG_ALLOW_DEV_COREDUMP is not set
