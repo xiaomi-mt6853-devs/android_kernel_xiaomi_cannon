@@ -1684,6 +1684,8 @@ page_owner=on loop.max_part=7";
 		eem-offset-big = <0xff>;
 		eem-offset-cci = <0xff>;
 		eem-offset-gpu = <0xff>;
+		nvmem = <&efuse>;
+		nvmem-names = "mtk_efuse";
 		proc1-supply = <&mt_pmic_vgpu11_buck_reg>;
 #ifndef CONFIG_MT6360_PMIC
 		proc2-supply = <&mt_pmic_vmodem_buck_reg>;
@@ -3277,8 +3279,10 @@ page_owner=on loop.max_part=7";
 		mediatek,cali-ge-bit = <10>;
 		/* 3. Auxadc cali oe bits shift */
 		mediatek,cali-oe-bit = <0>;
-		/* 4. Auxadc cali efuse index */
-		mediatek,cali-efuse-index = <113>;
+		/* 4. Auxadc cali efuse reg offset */
+		mediatek,cali-efuse-reg-offset = <0x1c4>;
+		nvmem = <&efuse>;
+		nvmem-names = "mtk_efuse";
 	};
 
 	afe: mt6853-afe-pcm@11210000 {
