@@ -556,7 +556,7 @@ static void __exit mt6577_auxadc_exit(void)
 	platform_driver_unregister(&mt6577_auxadc_driver);
 }
 
-subsys_initcall(mt6577_auxadc_init);
+subsys_initcall_sync(mt6577_auxadc_init);
 module_exit(mt6577_auxadc_exit);
 
 MODULE_AUTHOR("Zhiyong Tao <zhiyong.tao@mediatek.com>");
