@@ -334,13 +334,6 @@ mt_ptp_unlock(unsigned long *flags)
 	pr_notice("[Power/CPU_Thermal]%s doesn't exist\n", __func__);
 }
 
-	int __attribute__ ((weak))
-get_wd_api(struct wd_api **obj)
-{
-	pr_notice("[Power/CPU_Thermal]%s doesn't exist\n", __func__);
-	return -1;
-}
-
 void mt_reg_sync_writel_print(unsigned int val, void *addr)
 {
 	if (lvts_debug_log)
@@ -1977,31 +1970,32 @@ void lvts_tscpu_thermal_initial_all_tc(void)
 
 static void lvts_disable_rgu_reset(void)
 {
-	struct wd_api *wd_api;
+	unsigned int tmp;
 
-	if (get_wd_api(&wd_api) >= 0) {
-		/* reset mode */
-		wd_api->wd_thermal_direct_mode_config(
-				WD_REQ_DIS, WD_REQ_RST_MODE);
+	tmp = __raw_readl(MTK_WDT_REQ_MODE);
+	tmp |=  MTK_WDT_REQ_MODE_KEY;
+	tmp &=  ~(MTK_WDT_REQ_MODE_THERMAL);
+	mt_reg_sync_writel_print(tmp, MTK_WDT_REQ_MODE);
 
-	} else {
-		lvts_warn("%d FAILED TO GET WD API\n", __LINE__);
-		WARN_ON_ONCE(1);
-	}
+	tmp = __raw_readl(MTK_WDT_REQ_IRQ_EN);
+	tmp |= MTK_WDT_REQ_IRQ_KEY;
+	tmp &=  ~(MTK_WDT_REQ_IRQ_THERMAL_EN);
+	mt_reg_sync_writel_print(tmp, MTK_WDT_REQ_IRQ_EN);
 }
 
 static void lvts_enable_rgu_reset(void)
 {
-	struct wd_api *wd_api;
+	unsigned int tmp;
 
-	if (get_wd_api(&wd_api) >= 0) {
-		/* reset mode */
-		wd_api->wd_thermal_direct_mode_config(
-				WD_REQ_EN, WD_REQ_RST_MODE);
-	} else {
-		lvts_warn("%d FAILED TO GET WD API\n", __LINE__);
-		WARN_ON_ONCE(1);
-	}
+	tmp = __raw_readl(MTK_WDT_REQ_MODE);
+	tmp |=  MTK_WDT_REQ_MODE_KEY;
+	tmp |= (MTK_WDT_REQ_MODE_THERMAL);
+	mt_reg_sync_writel_print(tmp, MTK_WDT_REQ_MODE);
+
+	tmp = __raw_readl(MTK_WDT_REQ_IRQ_EN);
+	tmp |= MTK_WDT_REQ_IRQ_KEY;
+	tmp &=  ~(MTK_WDT_REQ_IRQ_THERMAL_EN);
+	mt_reg_sync_writel_print(tmp, MTK_WDT_REQ_IRQ_EN);
 }
 
 void lvts_config_all_tc_hw_protect(int temperature, int temperature2)
