@@ -189,8 +189,16 @@ static void camaf_power_init(void)
 
 		if (vcamaf_ldo == NULL) {
 #if defined(CONFIG_MACH_MT6853)
+			/*
+			 * cam0_vcamaf is the FAN53870 supply, cam0_vcamafp
+			 * the PM8008 one. Only the fitted chip registers
+			 * regulators, so take whichever resolves.
+			 */
 			vcamaf_ldo = regulator_get(lens_device,
 				"cam0_vcamaf");
+			if (IS_ERR(vcamaf_ldo))
+				vcamaf_ldo = regulator_get(lens_device,
+					"cam0_vcamafp");
 #else
 			vcamaf_ldo = regulator_get(lens_device, CAMAF_PMIC);
 #endif

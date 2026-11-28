@@ -36,13 +36,42 @@ struct REGULATOR_CTRL regulator_control[REGULATOR_TYPE_MAX_NUM] = {
 
 static struct REGULATOR reg_instance;
 
+/*
+ * Rails are described twice in DT: camN_<type>-supply for the FAN53870
+ * and camN_<type>p-supply for the PM8008. Only the fitted chip registers
+ * regulators, so take whichever resolves. Device links hold this probe
+ * until both LDO drivers have bound, so a failed lookup means the chip
+ * isn't fitted. A rail without a supply property gets the dummy
+ * regulator and isn't retried.
+ */
+static struct regulator *regulator_get_fitted(struct device *dev,
+	int idx, const char *type)
+{
+	char name[LENGTH_FOR_SNPRINTF];
+	struct regulator *reg;
+
+	snprintf(name, sizeof(name), "cam%d_%s", idx, type);
+	reg = regulator_get(dev, name);
+	if (IS_ERR(reg)) {
+		snprintf(name, sizeof(name), "cam%d_%sp", idx, type);
+		reg = regulator_get(dev, name);
+	}
+
+	if (IS_ERR(reg)) {
+		PK_INFO("WARN: no regulator for cam%d_%s (%ld)!\n",
+			idx, type, PTR_ERR(reg));
+		return NULL;
+	}
+
+	return reg;
+}
+
 static enum IMGSENSOR_RETURN regulator_init(
 	void *pinstance,
 	struct IMGSENSOR_HW_DEVICE_COMMON *pcommon)
 {
 	struct REGULATOR *preg = (struct REGULATOR *)pinstance;
 	int type, idx;
-	char str_regulator_name[LENGTH_FOR_SNPRINTF];
 
 	for (idx = IMGSENSOR_SENSOR_IDX_MIN_NUM;
 		idx < IMGSENSOR_SENSOR_IDX_MAX_NUM;
@@ -50,19 +79,9 @@ static enum IMGSENSOR_RETURN regulator_init(
 		for (type = 0;
 			type < REGULATOR_TYPE_MAX_NUM;
 			type++) {
-			memset(str_regulator_name, 0,
-				sizeof(str_regulator_name));
-			snprintf(str_regulator_name,
-				sizeof(str_regulator_name),
-				"cam%d_%s",
-				idx,
-				regulator_control[type].pregulator_type);
-			preg->pregulator[idx][type] = regulator_get(
-					&pcommon->pplatform_device->dev,
-					str_regulator_name);
-			if (preg->pregulator[idx][type] == NULL)
-				PK_INFO("WARN: regulator[%d][%d]  %s fail!\n",
-						idx, type, str_regulator_name);
+			preg->pregulator[idx][type] = regulator_get_fitted(
+					&pcommon->pplatform_device->dev, idx,
+					regulator_control[type].pregulator_type);
 			atomic_set(&preg->enable_cnt[idx][type], 0);
 		}
 	}
@@ -179,6 +198,8 @@ static enum IMGSENSOR_RETURN regulator_dump(void *pinstance)
 		for (i = REGULATOR_TYPE_VCAMA;
 		i < REGULATOR_TYPE_MAX_NUM;
 		i++) {
+			if (!preg->pregulator[j][i])
+				continue;
 			if (regulator_is_enabled(preg->pregulator[j][i]) &&
 				atomic_read(&preg->enable_cnt[j][i]) != 0)
 				PK_DBG("index= %d %s = %d\n",
