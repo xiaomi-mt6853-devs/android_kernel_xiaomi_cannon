@@ -2147,6 +2147,7 @@ page_owner=on loop.max_part=7";
 
 	cmdq-test {
 		compatible = "mediatek,cmdq-test";
+		status = "disabled";
 		mediatek,gce = <&gce_mbox>;
 		mmsys_config = <&mdpsys_config>;
 		mediatek,gce-subsys = <99>, <SUBSYS_1400XXXX>;
