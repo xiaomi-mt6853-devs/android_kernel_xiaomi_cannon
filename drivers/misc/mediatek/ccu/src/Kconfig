@@ -6,3 +6,16 @@ config MTK_CCU
 	  Faster control flow and
 	  Stabler frame rate.
 
+config MTK_CCU_LEGACY
+	bool "Compat with legacy CCU firmware/blobs"
+	depends on MTK_CCU
+	default n
+	help
+	  Older camera HALs and CCU firmware predate the CCU driver
+	  hardening: the firmware is not signed, CcuMemInfo has no
+	  checksum field, and the HAL still uses the CCU_READ_REGISTER and
+	  CCU_WRITE_REGISTER ioctls. Enable this to load unsigned firmware
+	  and keep the old interface.
+
+	  If unsure, say N.
+

@@ -794,6 +794,38 @@ int ccu_flushLog(int argc, int *argv)
 	return 0;
 }
 
+#if IS_ENABLED(CONFIG_MTK_CCU_LEGACY)
+int ccu_read_info_reg(int regNo)
+{
+	int *offset;
+
+	if (regNo < 0 || regNo >= 32) {
+		LOG_ERR("Invalid regNo : %d\n", regNo);
+		return 0;
+	}
+
+	offset = (int *)(uintptr_t)(ccu_base + 0x80 + regNo * 4);
+
+	LOG_DBG("%s: %x\n", __func__, (unsigned int)(*offset));
+
+	return *offset;
+}
+
+void ccu_write_info_reg(int regNo, int val)
+{
+	int *offset;
+
+	if (regNo < 0 || regNo >= 32) {
+		LOG_ERR("invalid regNo");
+		return;
+	}
+
+	offset = (int *)(uintptr_t)(ccu_base + 0x80 + regNo * 4);
+	*offset = val;
+	LOG_DBG("%s: %x\n", __func__, (unsigned int)(*offset));
+}
+#endif
+
 int ccu_read_struct_size(uint32_t *structSizes, uint32_t structCnt)
 {
 	int i;
@@ -922,10 +954,13 @@ int ccu_load_bin(struct ccu_device_s *device, enum CCU_BIN_TYPE type)
 		goto EXIT;
 	}
 
-	ret = ccu_cert_check(firmware_p);
-	if (ret < 0) {
-		LOG_ERR("sanity check failed: %d\n", ret);
-		goto EXIT;
+	/* Legacy CCU firmware is not signed */
+	if (!IS_ENABLED(CONFIG_MTK_CCU_LEGACY)) {
+		ret = ccu_cert_check(firmware_p);
+		if (ret < 0) {
+			LOG_ERR("sanity check failed: %d\n", ret);
+			goto EXIT;
+		}
 	}
 
 	ret = ccu_load_segments(firmware_p, type);
