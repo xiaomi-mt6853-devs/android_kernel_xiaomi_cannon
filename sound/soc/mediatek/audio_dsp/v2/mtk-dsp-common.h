@@ -18,6 +18,18 @@
 
 #include "mtk-dsp-common_define.h"
 
+/*
+ * Legacy DSP firmware takes the share buffer address from param1 as a
+ * 32-bit value; newer firmware reads the full address from the payload.
+ */
+#if IS_ENABLED(CONFIG_MTK_AUDIODSP_LEGACY_IPI)
+#define DSP_SHARE_BUF_IPI_SIZE(buf)	sizeof(unsigned int)
+#define DSP_SHARE_BUF_IPI_PARAM(buf)	((unsigned int)(buf).phy_addr)
+#else
+#define DSP_SHARE_BUF_IPI_SIZE(buf)	sizeof((buf).phy_addr)
+#define DSP_SHARE_BUF_IPI_PARAM(buf)	0
+#endif
+
 #ifdef CONFIG_MTK_AEE_FEATURE
 #include <mt-plat/aee.h>
 #endif

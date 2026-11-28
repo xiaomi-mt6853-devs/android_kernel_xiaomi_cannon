@@ -416,6 +416,19 @@ int audio_ipi_dma_init_dsp(const uint32_t dsp_id)
 	payload[0] = g_dma[dsp_id]->base_phy.addr_val;
 	payload[1] = (uint64_t)g_dma[dsp_id]->size;
 
+#if IS_ENABLED(CONFIG_MTK_AUDIODSP_LEGACY_IPI)
+	/* Legacy DSP firmware takes 32-bit address and size as params */
+	ret = audio_send_ipi_msg(
+		      &ipi_msg,
+		      task,
+		      AUDIO_IPI_LAYER_TO_DSP,
+		      AUDIO_IPI_MSG_ONLY,
+		      AUDIO_IPI_MSG_DIRECT_SEND,
+		      AUD_CTL_MSG_A2D_DMA_INIT,
+		      (uint32_t)payload[0],
+		      (uint32_t)payload[1],
+		      NULL);
+#else
 	ret = audio_send_ipi_msg(
 		      &ipi_msg,
 		      task,
@@ -426,6 +439,7 @@ int audio_ipi_dma_init_dsp(const uint32_t dsp_id)
 		      sizeof(payload),
 		      0,
 		      &payload);
+#endif
 
 #if defined(CONFIG_MTK_AUDIODSP_SUPPORT)
 	if (is_audio_use_adsp(dsp_id))

@@ -220,7 +220,12 @@ int adsp_core0_resume(void)
 void adsp_logger_init0_cb(struct work_struct *ws)
 {
 	int ret;
+#if IS_ENABLED(CONFIG_MTK_AUDIODSP_LEGACY_IPI)
+	/* Legacy ADSP firmware expects 32-bit addresses and sizes */
+	unsigned int info[6];
+#else
 	uint64_t info[6];
+#endif
 
 	info[0] = adsp_get_reserve_mem_phys(ADSP_A_LOGGER_MEM_ID);
 	info[1] = adsp_get_reserve_mem_size(ADSP_A_LOGGER_MEM_ID);
