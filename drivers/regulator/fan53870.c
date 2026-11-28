@@ -431,10 +431,17 @@ static int fan53870_regulator_probe(struct i2c_client *client,
 		return PTR_ERR(regmap);
 	}
 
+	/*
+	 * The board may carry another camera LDO in place of this one, with
+	 * both described in DT. If the chip doesn't answer, bind without
+	 * registering regulators: failing the probe would keep every device
+	 * that lists one of its supplies deferred through its device links.
+	 */
 	rc = regmap_read(regmap, 0x00, &val);
 	if (rc < 0) {
-		pr_err("FAN53870 failed to get PID\n");
-		return rc;
+		pr_info("FAN53870 not present (rc=%d), skipping regulators\n",
+			rc);
+		return 0;
 	}
 	else
 		pr_info("FAN53870 get Product ID: [%02x]\n", val);

@@ -767,6 +767,7 @@ static int pm8008_regulator_i2c_probe(struct i2c_client *client,
 	const struct i2c_device_id *id)
 {
 	int rc = 0;
+	unsigned int status;
 	unsigned char val[5] = {0};
 	struct regmap *regmap;
 	struct pinctrl *ppinctrl;
@@ -778,6 +779,18 @@ static int pm8008_regulator_i2c_probe(struct i2c_client *client,
 	if (IS_ERR(regmap)) {
 		pr_err("PM8008 failed to allocate regmap\n");
 		return PTR_ERR(regmap);
+	}
+
+	/*
+	 * The board may carry another camera LDO in place of this one, with
+	 * both described in DT. If the chip doesn't answer, bind without
+	 * registering regulators: failing the probe would keep every device
+	 * that lists one of its supplies deferred through its device links.
+	 */
+	rc = regmap_read(regmap, LDO_STATUS1_REG(0x4000), &status);
+	if (rc < 0) {
+		pr_info("PM8008 not present (rc=%d), skipping regulators\n", rc);
+		return 0;
 	}
 
 	rc = pm8008_parse_regulator(regmap, &client->dev);
