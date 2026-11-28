@@ -118,7 +118,7 @@ static irqreturn_t ccu_isr_callback_xxx(int irq, void *device_id)
 	return IRQ_HANDLED;
 }
 
-static uint32_t get_checksum(uint8_t *data, uint32_t size)
+static uint32_t __maybe_unused get_checksum(uint8_t *data, uint32_t size)
 {
 	uint32_t i, val, tv, sz, *ptr;
 
@@ -867,6 +867,34 @@ static long ccu_ioctl(struct file *flip, unsigned int cmd,
 		break;
 	}
 
+#if IS_ENABLED(CONFIG_MTK_CCU_LEGACY)
+	case CCU_READ_REGISTER:
+	{
+		int regToRead = (int)arg;
+		int rc = ccu_read_info_reg(regToRead);
+
+		mutex_unlock(&g_ccu_device->dev_mutex);
+		return rc;
+	}
+
+	case CCU_WRITE_REGISTER:
+	{
+		struct ccu_reg_s reg;
+
+		ret = copy_from_user(&reg,
+			(void *)arg, sizeof(struct ccu_reg_s));
+		if (ret != 0) {
+			LOG_ERR(
+			"CCU_WRITE_REGISTER copy_from_user failed: %d\n",
+			ret);
+			break;
+		}
+
+		ccu_write_info_reg(reg.reg_no, reg.reg_val);
+		break;
+	}
+#endif
+
 	case CCU_READ_STRUCT_SIZE:
 	{
 		uint32_t structCnt;
@@ -1006,7 +1034,7 @@ static long ccu_ioctl(struct file *flip, unsigned int cmd,
 	case CCU_IOCTL_ALLOC_MEM:
 	{
 		struct CcuMemHandle handle;
-		uint32_t cs;
+		uint32_t __maybe_unused cs;
 
 		handle.ionHandleKd = 0;
 		ret = copy_from_user(&(handle.meminfo),
@@ -1018,12 +1046,14 @@ static long ccu_ioctl(struct file *flip, unsigned int cmd,
 			break;
 		}
 
+#if !IS_ENABLED(CONFIG_MTK_CCU_LEGACY)
 		cs = get_checksum((uint8_t *)&(handle.meminfo.shareFd),
 			sizeof(struct CcuMemInfo) - sizeof(unsigned int));
 		if (cs != handle.meminfo.chksum) {
 			ret = -EINVAL;
 			break;
 		}
+#endif
 
 		ret = ccu_allocate_mem(&handle, handle.meminfo.size,
 			handle.meminfo.cached);
@@ -1039,7 +1069,7 @@ static long ccu_ioctl(struct file *flip, unsigned int cmd,
 	case CCU_IOCTL_DEALLOC_MEM:
 	{
 		struct CcuMemHandle handle;
-		uint32_t cs;
+		uint32_t __maybe_unused cs;
 
 		ret = copy_from_user(&(handle.meminfo),
 			(void *)arg, sizeof(struct CcuMemInfo));
@@ -1050,12 +1080,14 @@ static long ccu_ioctl(struct file *flip, unsigned int cmd,
 			break;
 		}
 
+#if !IS_ENABLED(CONFIG_MTK_CCU_LEGACY)
 		cs = get_checksum((uint8_t *)&(handle.meminfo.shareFd),
 				sizeof(struct CcuMemInfo) - sizeof(unsigned int));
 		if (cs != handle.meminfo.chksum) {
 			ret = -EINVAL;
 			break;
 		}
+#endif
 
 		ret = ccu_deallocate_mem(&handle);
 		if (ret != 0) {

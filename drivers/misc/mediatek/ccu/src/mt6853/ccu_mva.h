@@ -21,7 +21,9 @@
 #endif
 
 struct CcuMemInfo {
+#if !IS_ENABLED(CONFIG_MTK_CCU_LEGACY)
 	unsigned int chksum;
+#endif
 	int shareFd;
 	char *va;
 	unsigned int align_mva;

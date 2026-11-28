@@ -176,6 +176,11 @@ int ccu_delete_user(struct ccu_user_s *user);
 
 int ccu_lock_ion_client_mutex(void);
 
+#if IS_ENABLED(CONFIG_MTK_CCU_LEGACY)
+int ccu_read_info_reg(int regNo);
+void ccu_write_info_reg(int regNo, int val);
+#endif
+
 int ccu_unlock_ion_client_mutex(void);
 
 /**
