@@ -103,8 +103,6 @@ struct pm8008_regulator {
 	bool			enable_ocp_broadcast;
 };
 
-int camera_power;
-
 static struct regulator_data reg_data[] = {
 			/* name,        parent,  min load, headroom */
 			{"pm8008_l1", "vdd_l1_l2", 10000, 225000},
@@ -787,7 +785,6 @@ static int pm8008_regulator_i2c_probe(struct i2c_client *client,
 		pr_err("failed to parse device tree rc=%d\n", rc);
 		return rc;
 	}
-	camera_power = 2;
 	return 0;
 
 

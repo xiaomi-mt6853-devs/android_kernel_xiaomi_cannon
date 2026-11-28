@@ -38,8 +38,6 @@
 #include "lens_info.h"
 #include "lens_list.h"
 
-extern int camera_power;
-
 #define AF_DRVNAME "MAINAF"
 
 #if defined(CONFIG_MTK_LEGACY)
@@ -191,12 +189,8 @@ static void camaf_power_init(void)
 
 		if (vcamaf_ldo == NULL) {
 #if defined(CONFIG_MACH_MT6853)
-			if (camera_power == 2)
-				vcamaf_ldo = regulator_get(lens_device,
-					"cam0_vcamafp");
-			else
-				vcamaf_ldo = regulator_get(lens_device,
-					"cam0_vcamaf");
+			vcamaf_ldo = regulator_get(lens_device,
+				"cam0_vcamaf");
 #else
 			vcamaf_ldo = regulator_get(lens_device, CAMAF_PMIC);
 #endif
