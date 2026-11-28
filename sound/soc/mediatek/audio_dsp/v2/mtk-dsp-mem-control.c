@@ -700,11 +700,20 @@ int set_mtk_adsp_mpu_sharedram(unsigned int dram_segment)
 	payload_buf[0] = dsp_dram_buffer[dram_segment].phy_addr;
 	payload_buf[1] = dsp_dram_buffer[dram_segment].size;
 
+#if IS_ENABLED(CONFIG_MTK_AUDIODSP_LEGACY_IPI)
+	/* Legacy DSP firmware takes 32-bit address and size as params */
+	ret = audio_send_ipi_msg(
+		&ipi_msg, TASK_SCENE_AUD_DAEMON_A,
+		AUDIO_IPI_LAYER_TO_DSP, AUDIO_IPI_MSG_ONLY,
+		AUDIO_IPI_MSG_BYPASS_ACK, AUDIO_DSP_TASK_EINGBUFASHAREMEM,
+		(unsigned int)payload_buf[0], (unsigned int)payload_buf[1], 0);
+#else
 	ret = audio_send_ipi_msg(
 		&ipi_msg, TASK_SCENE_AUD_DAEMON_A,
 		AUDIO_IPI_LAYER_TO_DSP, AUDIO_IPI_PAYLOAD,
 		AUDIO_IPI_MSG_BYPASS_ACK, AUDIO_DSP_TASK_EINGBUFASHAREMEM,
 		sizeof(payload_buf), 0, (void *)payload_buf);
+#endif
 
 	adsp_deregister_feature(AUDIO_CONTROLLER_FEATURE_ID);
 

@@ -17,3 +17,15 @@ config MTK_AUDIODSP_LEGACY
 	  Enable this option if your device uses older audio firmware/blobs.
 
 	  If unsure, say N.
+
+config MTK_AUDIODSP_LEGACY_IPI
+	bool "Legacy IPI format for older audio DSP firmware"
+	default n
+	depends on MTK_AUDIODSP_SUPPORT
+	help
+	  Older audio DSP firmware expects physical addresses and sizes in
+	  IPI messages as 32-bit values (in param1/param2, or u32 arrays),
+	  while newer firmware takes them as 64-bit payloads. Enable this if
+	  the DSP crashes or never initializes its buffers when audio starts.
+
+	  If unsure, say N.
