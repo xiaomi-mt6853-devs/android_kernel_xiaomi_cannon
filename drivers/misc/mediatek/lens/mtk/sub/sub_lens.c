@@ -639,13 +639,6 @@ static int AF_resume(struct platform_device *pdev)
 	return 0;
 }
 
-#ifdef CONFIG_OF
-static const struct of_device_id gaf_of_device_id[] = {
-	{.compatible = "mediatek,camera_af_lens",},
-	{}
-};
-#endif
-
 /* platform structure */
 static struct platform_driver g_stAF_Driver = {
 	.probe = AF_probe,
@@ -655,9 +648,7 @@ static struct platform_driver g_stAF_Driver = {
 	.driver = {
 		.name = PLATFORM_DRIVER_NAME,
 		.owner = THIS_MODULE,
-#ifdef CONFIG_OF
-		.of_match_table = gaf_of_device_id,
-#endif
+		/* No DT match: binding camera_af_hw_node would re-add the I2C driver */
 	} };
 
 static struct platform_device g_stAF_device = {
