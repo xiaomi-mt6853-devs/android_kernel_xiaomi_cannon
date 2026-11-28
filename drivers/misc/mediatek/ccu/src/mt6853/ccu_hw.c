@@ -84,6 +84,9 @@ static unsigned int AFg_LogBufIdx[IMGSENSOR_SENSOR_IDX_MAX_NUM] = {1};
 static int _ccu_powerdown(bool need_check_ccu_stat);
 static int ccu_irq_enable(void);
 static int ccu_irq_disable(void);
+
+/* Init and every ccu_run() request the IRQ; avoid double request/free */
+static bool ccu_irq_requested;
 static int ccu_load_segments(const struct firmware *fw,
 	enum CCU_BIN_TYPE type);
 static void *ccu_da_to_va(u64 da, uint32_t len);
@@ -301,6 +304,7 @@ int ccu_init_hw(struct ccu_device_s *device)
 		ret = -ENODEV;
 		goto out;
 	}
+	ccu_irq_requested = true;
 
 out:
 	return ret;
@@ -917,10 +921,15 @@ int ccu_irq_enable(void)
 
 	ccu_write_reg(ccu_base, EINTC_CLR, 0xFF);
 	ccu_read_reg(ccu_base, EINTC_ST);
+	if (ccu_irq_requested)
+		return 0;
+
 	if (request_irq(ccu_dev->irq_num, ccu_isr_handler,
 		IRQF_TRIGGER_NONE, "ccu", NULL)) {
 		LOG_ERR("fail to request ccu irq!\n");
 		ret = -ENODEV;
+	} else {
+		ccu_irq_requested = true;
 	}
 
 	return 0;
@@ -930,7 +939,10 @@ int ccu_irq_disable(void)
 {
 	LOG_DBG_MUST("%s+.\n", __func__);
 
-	free_irq(ccu_dev->irq_num, NULL);
+	if (ccu_irq_requested) {
+		free_irq(ccu_dev->irq_num, NULL);
+		ccu_irq_requested = false;
+	}
 	ccu_write_reg(ccu_base, EINTC_CLR, 0xFF);
 	ccu_read_reg(ccu_base, EINTC_ST);
 
