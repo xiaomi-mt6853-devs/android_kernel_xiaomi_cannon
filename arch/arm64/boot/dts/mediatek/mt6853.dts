@@ -2736,7 +2736,8 @@ page_owner=on loop.max_part=7";
 				  <1 0x4E300>, /* vow */
 			      <2 0x100000>, /* sensor */
 			      <3 0x180000>, /* logger */
-			      <4 0x19000>; /* audio */
+			      <4 0x19000>, /* audio */
+			      <5 0x5A00>; /* vow bargein */
 
 		memorydump =
 		<0x100000>, /* l2tcm */
