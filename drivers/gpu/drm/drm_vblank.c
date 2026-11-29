@@ -30,6 +30,7 @@
 
 #include "drm_trace.h"
 #include "drm_internal.h"
+#include "mediatek/mtk_debug.h"
 
 /**
  * DOC: vblank handling
@@ -1623,6 +1624,11 @@ int drm_wait_vblank_ioctl(struct drm_device *dev, void *data,
 		drm_wait_vblank_reply(dev, pipe, &vblwait->reply);
 		return 0;
 	}
+
+	/* Kick display idle manager here to ensure SODI is disabled,
+	 *  when screen update begin.
+	 */
+	mtk_drm_idlemgr_kick_ext(__func__);
 
 	ret = drm_vblank_get(dev, pipe);
 	if (ret) {
