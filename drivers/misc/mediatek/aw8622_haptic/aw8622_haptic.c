@@ -12,6 +12,7 @@
  */
 
 #include <linux/input.h>
+#include <linux/leds.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/of_device.h>
@@ -1130,6 +1131,92 @@ static struct attribute_group aw8622_vibrator_attribute_group = {
 	.attrs = aw8622_vibrator_attributes
 };
 
+/*
+ * The common MediaTek vibrator HAL uses /sys/class/leds/vibrator/{state,duration,activate}
+ * Provide them on top of the existing nodes created above for compatibility.
+ */
+static ssize_t vibr_led_activate_show(struct device *dev,
+				      struct device_attribute *attr, char *buf)
+{
+	return aw8622_activate_show(dev->parent, attr, buf);
+}
+
+static ssize_t vibr_led_activate_store(struct device *dev,
+				       struct device_attribute *attr,
+				       const char *buf, size_t count)
+{
+	return aw8622_activate_store(dev->parent, attr, buf, count);
+}
+
+static ssize_t vibr_led_duration_show(struct device *dev,
+				      struct device_attribute *attr, char *buf)
+{
+	return aw8622_duration_show(dev->parent, attr, buf);
+}
+
+static ssize_t vibr_led_duration_store(struct device *dev,
+				       struct device_attribute *attr,
+				       const char *buf, size_t count)
+{
+	return aw8622_duration_store(dev->parent, attr, buf, count);
+}
+
+static ssize_t vibr_led_state_show(struct device *dev,
+				   struct device_attribute *attr, char *buf)
+{
+	struct aw8622_haptic *haptic = dev_get_drvdata(dev->parent);
+
+	return snprintf(buf, PAGE_SIZE, "%u\n", haptic->led_state);
+}
+
+static ssize_t vibr_led_state_store(struct device *dev,
+				    struct device_attribute *attr,
+				    const char *buf, size_t count)
+{
+	struct aw8622_haptic *haptic = dev_get_drvdata(dev->parent);
+	unsigned int val;
+	int rc;
+
+	rc = kstrtouint(buf, 0, &val);
+	if (rc < 0)
+		return rc;
+
+	/* The HAL writes this first but nothing depends on it, activate plays */
+	haptic->led_state = val;
+	return count;
+}
+
+static struct device_attribute dev_attr_vibr_led_activate =
+	__ATTR(activate, S_IWUSR | S_IRUGO, vibr_led_activate_show,
+	       vibr_led_activate_store);
+static struct device_attribute dev_attr_vibr_led_duration =
+	__ATTR(duration, S_IWUSR | S_IRUGO, vibr_led_duration_show,
+	       vibr_led_duration_store);
+static struct device_attribute dev_attr_vibr_led_state =
+	__ATTR(state, S_IWUSR | S_IRUGO, vibr_led_state_show,
+	       vibr_led_state_store);
+
+static struct attribute *vibr_led_attributes[] = {
+	&dev_attr_vibr_led_activate.attr,
+	&dev_attr_vibr_led_duration.attr,
+	&dev_attr_vibr_led_state.attr,
+	NULL,
+};
+
+static const struct attribute_group vibr_led_group = {
+	.attrs = vibr_led_attributes,
+};
+
+static const struct attribute_group *vibr_led_groups[] = {
+	&vibr_led_group,
+	NULL,
+};
+
+static struct led_classdev aw8622_vibr_led = {
+	.name	= "vibrator",
+	.groups	= vibr_led_groups,
+};
+
 static int aw8622_haptic_probe(struct platform_device *pdev)
 {
 	struct aw8622_haptic *haptic;
@@ -1193,6 +1280,11 @@ static int aw8622_haptic_probe(struct platform_device *pdev)
 			 __func__);
 		return err;
 	}
+
+	err = devm_led_classdev_register(&pdev->dev, &aw8622_vibr_led);
+	if (err < 0)
+		dev_warn(&pdev->dev, "%s failed to register vibrator led: %d\n",
+			 __func__, err);
 
 	haptic->load_idx_offset = MID_F0_LOAD_WAVEFORM_OFFSET * NUMS_WAVEFORM_USED;
 	schedule_delayed_work(&haptic->load_waveform_work, 10 * HZ); //delay 10s

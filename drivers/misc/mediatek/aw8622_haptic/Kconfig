@@ -3,6 +3,8 @@
 #
 config AW8622_HAPTIC 
 	tristate "Awinic Aw8622 haptic driver"
+	depends on NEW_LEDS
+	select LEDS_CLASS
 	help
 	  Say y here if you have Awinic AW8622 haptic controller 
 	  chip in yours system
