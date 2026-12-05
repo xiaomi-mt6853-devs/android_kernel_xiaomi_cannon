@@ -478,6 +478,9 @@ struct DISP_PQ_PARAM {
 #define DRM_MTK_HDMI_AUDIO_CONFIG	0x3C
 #define DRM_MTK_HDMI_GET_CAPABILITY	0x3D
 
+#define DRM_MTK_GET_PQ_CAPS 0x54
+#define DRM_MTK_SET_PQ_CAPS 0x55
+
 #define DRM_MTK_DEBUG_LOG			0x3E
 #define DRM_MTK_GET_PANELS_INFO 0x5a
 
@@ -726,6 +729,17 @@ struct mtk_drm_panels_info {
 	unsigned int *connector_obj_id;
 	char **panel_name;
 	unsigned int *panel_id;
+};
+
+struct drm_mtk_ccorr_caps {
+	unsigned int ccorr_bit;
+	unsigned int ccorr_number;
+	/* 1st byte: high 4 bits CCORR1, low 4 bits CCORR0 */
+	unsigned int ccorr_linear;
+};
+
+struct mtk_drm_pq_caps_info {
+	struct drm_mtk_ccorr_caps ccorr_caps;
 };
 
 #define DRM_IOCTL_MTK_GEM_CREATE	DRM_IOWR(DRM_COMMAND_BASE + \
