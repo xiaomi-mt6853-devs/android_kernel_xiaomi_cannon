@@ -502,11 +502,16 @@ int led_brightness_changed_event(struct notifier_block *nb, unsigned long event,
 
 	switch (event) {
 	case 1:
+#ifdef CONFIG_LEDS_MTK_DISP
+		/* Already scaled, with the brightness mapping applied */
+		trans_level = led_conf->trans_level;
+#else
 		trans_level = (
 			(((1 << led_conf->trans_bits) - 1)
 			* led_conf->cdev.brightness
 			+ ((led_conf->cdev.max_brightness) / 2))
 			/ (led_conf->cdev.max_brightness));
+#endif
 		if (led_conf->cdev.brightness != 0 &&
 			trans_level == 0)
 			trans_level = 1;

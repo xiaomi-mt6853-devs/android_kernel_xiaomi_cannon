@@ -315,6 +315,8 @@ static int led_level_set(struct led_classdev *led_cdev,
 #endif
 
 #ifdef CONFIG_LEDS_BRIGHTNESS_CHANGED
+	// Pass the mapped level, AAL sets the backlight from it
+	led_dat->conf.trans_level = trans_level;
 	call_notifier(1, led_dat);
 #endif
 #ifdef CONFIG_MTK_AAL_SUPPORT

@@ -12,6 +12,7 @@ extern struct led_conf_info {
 	int led_bits;
 	int trans_bits;
 	int max_level;
+	int trans_level;
 	struct led_classdev cdev;
 } led_conf_info;
 
