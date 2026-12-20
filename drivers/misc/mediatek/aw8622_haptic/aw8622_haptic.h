@@ -55,7 +55,6 @@ struct aw8622_haptic {
 
 	/* Vibration control field */
 	bool is_actived;
-	unsigned int led_state;
 	bool is_real_play;
 	bool is_power_on;
 	bool is_wavefrom_ready;
